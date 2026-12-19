@@ -5076,6 +5076,11 @@ uint32_t testPSRAM(void)
                 // Error in program - print message but continue to prompt
                 PrintPreprogramError();
             }
+            if (Option.SDNamespace && !SelectSDNamespace(false))
+            {
+                FatFSFileSystem = FatFSFileSystemSave = 0;
+                MMPrintString(SD_NAMESPACE_DIR " unavailable, using A:\r\n");
+            }
             if (ProgramValid && FindSubFun((unsigned char *)"MM.STARTUP", 0) >= 0)
             {
                 ExecuteProgram((unsigned char *)"MM.STARTUP\0");

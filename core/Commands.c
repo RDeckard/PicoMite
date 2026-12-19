@@ -2700,8 +2700,9 @@ int printWrappedText(const char *text, int screenWidth, int listcnt, int all)
 void cmd_help(void)
 {
 	getcsargs(&cmdline, 1);
-	if (!ExistsFile("A:/help.txt"))
-		error("A:/help.txt not found");
+	char *path = Option.SDNamespace ? SD_NAMESPACE_DIR "/help.txt" : "A:/help.txt";
+	if ((Option.SDNamespace && !SDCardConfigured()) || ExistsFile(path) != 1)
+		error(Option.SDNamespace ? SD_NAMESPACE_DIR "/help.txt not found" : "A:/help.txt not found");
 	if (!argc)
 	{
 		MMPrintString("Enter help and the name of the command or function\r\nUse * for multicharacter wildcard or ? for single character wildcard\r\n");
@@ -2710,68 +2711,24 @@ void cmd_help(void)
 	{
 		int fnbr = FindFreeFileNbr();
 		char *buff = GetTempStrMemory();
-		BasicFileOpen("A:/help.txt", fnbr, FA_READ);
+		if (!BasicFileOpen(path, fnbr, FA_READ))
+			return;
 		int ListCnt = CurrentY / (FontTable[gui_font >> 4][1] * (gui_font & 0b1111)) + 2;
 		char *p = (char *)getCstring(argv[0]);
-		bool end = false;
+		bool match = false;
+		skipspace(p);
+		// Check each header as we reach it so neither drive needs a seek.
 		while (!FileEOF(fnbr))
-		{ // while waiting for the end of file
-			memset(buff, 0, STRINGSIZE);
-			char *in = buff;
-			while (1)
-			{
-				if (FileEOF(fnbr))
-				{
-					end = true;
-					break;
-				}
-				char c = FileGetChar(fnbr);
-				if (c == '\n')
-					break;
-				if (c == '\r')
-					continue;
-				*in++ = c;
-			}
-			if (end)
-				break;
-			skipspace(p);
+		{
+			MMgetline(fnbr, buff);
 			if (buff[0] == '~')
 			{
-				if (pattern_matching(p, &buff[1], 0, 0))
-				{
-					while (1)
-					{ // loop through all lines for the command
-						memset(buff, 0, STRINGSIZE);
-						char *in = buff;
-						while (1)
-						{ // get this line
-							if (FileEOF(fnbr))
-							{
-								end = true;
-								break;
-							}
-							char c = FileGetChar(fnbr);
-							if (c == '\n')
-								break;
-							if (c == '\r')
-								continue;
-							*in++ = c;
-						}
-						if (end)
-							break;
-						if (buff[0] == '~')
-						{ // now we need to rewind the file to check this line
-							ListNewLine(&ListCnt, false);
-							lfs_file_seek(&lfs, FileTable[fnbr].lfsptr, -(strlen(buff) + 2), LFS_SEEK_CUR);
-							break;
-						}
-						else
-						{
-							ListCnt = printWrappedText(buff, Option.Width - 1, ListCnt, false);
-						}
-					}
-				}
+				if (match)
+					ListNewLine(&ListCnt, false);
+				match = pattern_matching(p, &buff[1], 0, 0);
 			}
+			else if (match)
+				ListCnt = printWrappedText(buff, Option.Width - 1, ListCnt, false);
 		}
 		FileClose(fnbr);
 	}

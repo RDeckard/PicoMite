@@ -4865,7 +4865,7 @@ fm_relaunch:
     fm_set_panel_path_from_cwd(&panels[0]);
     fm_set_panel_path_from_cwd(&panels[1]);
 
-    active = 0;
+    active = (Option.SDNamespace && panels[1].filesystem == 1) ? 1 : 0;
     context_state = fm_load_context(panels, &active);
 
     if (context_state == 2)

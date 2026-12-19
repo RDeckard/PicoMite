@@ -6118,6 +6118,37 @@ int SDCardConfigured(void)
 {
     return !((IsInvalidPin(Option.SD_CS) && !Option.CombinedCS) || (IsInvalidPin(Option.SYSTEM_MOSI) && IsInvalidPin(Option.SD_MOSI_PIN)) || (IsInvalidPin(Option.SYSTEM_MISO) && IsInvalidPin(Option.SD_MISO_PIN)) || (IsInvalidPin(Option.SYSTEM_CLK) && IsInvalidPin(Option.SD_CLK_PIN)));
 }
+// Only an explicit OPTION SDCARD NAMESPACE ON may create the directory.
+// A missing or different card must not prevent startup or change the saved option.
+bool SelectSDNamespace(bool create)
+{
+    if (!SDCardConfigured())
+        return false;
+    int oldfs = FatFSFileSystem, oldabort = OptionFileErrorAbort;
+    FatFSFileSystem = 1;
+    OptionFileErrorAbort = 0;
+    int ready = InitSDCard();
+    OptionFileErrorAbort = oldabort;
+    FatFSFileSystem = oldfs;
+    if (!ready)
+        return false;
+
+    FRESULT fr = f_chdir(SD_NAMESPACE_DIR);
+    if (fr == FR_NO_PATH && create)
+    {
+        fr = f_mkdir(SD_NAMESPACE_DIR);
+        if (fr == FR_EXIST)
+            error(SD_NAMESPACE_DIR " is a file");
+        if (fr == FR_OK)
+            fr = f_chdir(SD_NAMESPACE_DIR);
+    }
+    if (fr != FR_OK)
+        return false;
+    strcpy(filepath[1], SD_NAMESPACE_DIR);
+    FatFSFileSystem = FatFSFileSystemSave = 1;
+    return true;
+}
+
 int InitSDCard(void)
 {
 #if HAS_USB_MSC

@@ -3528,6 +3528,8 @@ void MIPS16 printoptions(void)
 #endif
     if (Option.CombinedCS)
         PO2Str("SDCARD", "COMBINED CS");
+    if (Option.SDNamespace)
+        PO2Str("SDCARD", "NAMESPACE ON");
 #ifdef USBKEYBOARD
     if (!(Option.RepeatStart == 600 && Option.RepeatRate == 150))
     {
@@ -3841,6 +3843,7 @@ void MIPS16 disable_systemi2c(void)
 }
 void MIPS16 disable_sd(void)
 {
+    Option.SDNamespace = 0;
 #ifdef SDIOCARD
     if (Option.SDIO && !IsInvalidPin(Option.SD_MISO_PIN))
     { /* OPTION SDCARD SDIO: D1 and D2 too; D0 is SD_MISO_PIN and D3 is SD_CS, freed below */
@@ -5217,6 +5220,7 @@ static const struct optmap_s OptionMap[] = {
     OPT(HDMId2, OPT_U8),
 #endif
     OPT(SD_CS, OPT_U8),
+    OPT(SDNamespace, OPT_U8),
     OPT(SYSTEM_MOSI, OPT_U8),
     OPT(SYSTEM_MISO, OPT_U8),
     OPT(SYSTEM_CLK, OPT_U8),
@@ -8476,6 +8480,30 @@ void MIPS16 cmd_option(void)
         StandardError(10);
     if (tp)
     {
+        unsigned char *ns = checkstring(tp, (unsigned char *)"NAMESPACE");
+        if (ns)
+        {
+            unsigned char *end = checkstring(ns, (unsigned char *)"ON");
+            bool enable = end != NULL;
+            if (!enable)
+                end = checkstring(ns, (unsigned char *)"OFF");
+            if (!end)
+                SyntaxError();
+            checkend(end);
+            if (enable)
+            {
+                if (!SelectSDNamespace(true))
+                    error("Cannot open " SD_NAMESPACE_DIR);
+            }
+            else if (Option.SDNamespace)
+                FatFSFileSystem = FatFSFileSystemSave = 0;
+            if (Option.SDNamespace != enable)
+            {
+                Option.SDNamespace = enable;
+                SaveOptions();
+            }
+            return;
+        }
 #ifdef PICOMITEPICOCALC
         error("Fixed on the PicoMitePicoCalc"); // (PicoCalcFixed)
 #endif
