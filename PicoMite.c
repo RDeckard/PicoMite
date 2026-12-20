@@ -290,6 +290,9 @@ uint8_t PSRAMpin;
 #define MES_SIGNON "\rPicoMiteMin MMBasic " CHIP " V" VERSION "\r\n"
 #elif defined(PICOMITEPICOCALC)
 #define MES_SIGNON "\rPicoMitePicoCalc MMBasic " CHIP " V" VERSION "\r\n"
+#elif PICO_RP2040
+// Local PicoCalc revision. Keep VERSION unchanged for MM.VER and saved options.
+#define MES_SIGNON "\rPicoMite MMBasic " CHIP " V" VERSION "-rd1a3\r\n"
 #else
 #define MES_SIGNON "\rPicoMite MMBasic " CHIP " V" VERSION "\r\n"
 #endif
