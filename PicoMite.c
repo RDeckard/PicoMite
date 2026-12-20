@@ -966,6 +966,39 @@ uint8_t PSRAMpin;
         if (!pcStandby())
             error("Standby unavailable");
     }
+
+    void PicoCalcPowerOff(void)
+    {
+        if (!pcReady() || pcRestore)
+            error("Power off unavailable");
+        for (int i = 1; i <= MAXOPENFILES; ++i)
+            if (FileTable[i].com > MAXCOMPORTS)
+                error("Close files first");
+        // Capture a last Alt adjustment even if the periodic sync has
+        // not run yet. Finish the flash write before requesting power off.
+        int lcd = pcRegister(5, 0), kbd = pcRegister(10, 0);
+        if (lcd < 0 || kbd < 0)
+            error("Power off unavailable");
+        if (lcd != Option.BACKLIGHT_LCD || kbd != Option.BACKLIGHT_KBD)
+        {
+            Option.BACKLIGHT_LCD = lcd;
+            Option.BACKLIGHT_KBD = kbd;
+            SaveOptions();
+        }
+        // Send once. Stock 1.7 enforces at least six seconds even for
+        // shorter requests, so allow seven before reporting a timeout.
+        uint8_t tx[2] = {0x8e, 2};
+        MMPrintString("Powering off...\r\n");
+        if (i2c_write_timeout_us(i2c1, 0x1f, tx, 2, false, 10000) == 2)
+        {
+            pcAsleep = true; // do not let the BASIC watchdog reset into autorun
+            sleep_ms(7000);
+            pcAsleep = false;
+            __dmb();
+            __sev();
+        }
+        error("Power off not confirmed");
+    }
 #else
 #define pcAsleep false
 #define pcRestore false

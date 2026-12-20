@@ -840,6 +840,7 @@ void PicoCalcService(void);
 void PicoCalcActivity(void);
 void PicoCalcClearKeys(void);
 void PicoCalcStandby(void);
+void PicoCalcPowerOff(void);
 int PicoCalcUiInkey(void);
 int PicoCalcUiGetchar(void);
 #else

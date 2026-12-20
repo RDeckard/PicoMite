@@ -10347,6 +10347,11 @@ void MIPS16 cmd_cpu(void)
         checkend(p);
         PicoCalcStandby();
     }
+    else if ((p = checkstring(cmdline, (unsigned char *)"POWEROFF")))
+    {
+        checkend(p);
+        PicoCalcPowerOff();
+    }
 #endif
     else if ((p = checkstring(cmdline, (unsigned char *)"SLEEP")))
     {
