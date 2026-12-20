@@ -834,6 +834,19 @@ void bt_console_flush(void);
 int MMInkey(void);
 void MMInkeyUnget(int c);
 int MMgetchar(void);
+#if PICOCALC_POWER
+extern bool PicoCalcPowerPending;
+void PicoCalcService(void);
+void PicoCalcActivity(void);
+void PicoCalcClearKeys(void);
+void PicoCalcStandby(void);
+int PicoCalcUiInkey(void);
+int PicoCalcUiGetchar(void);
+#else
+#define PicoCalcActivity() ((void)0)
+#define PicoCalcUiInkey MMInkey
+#define PicoCalcUiGetchar MMgetchar
+#endif
 char MMputchar(char c, int flush);
 extern volatile int keytimer;
 extern uint32_t repeattime;
