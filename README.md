@@ -3,15 +3,24 @@
 Firmware source for **MMBasic** running on the Raspberry Pi RP2040 and RP2350 —
 the PicoMite, WebMite, PicoMiteVGA and PicoMiteHDMI variants.
 
-This repository is the continuation of
-[**PicoMiteAllVersions**](https://github.com/UKTailwind/PicoMiteAllVersions),
-reorganised into a per-subsystem source tree with a single reusable build
-directory. All new development and releases happen here.
+This fork brings together the PicoCalc changes on the `main` branch of
+[RDeckard/PicoMite](https://github.com/RDeckard/PicoMite). For a PicoCalc
+with an RP2040, build the `PICO` variant from this branch. The `PICOCALC`
+build target is for RP2350 hardware.
+
+The releases below come from [UKTailwind/PicoMite](https://github.com/UKTailwind/PicoMite)
+and may lack changes still under review.
 
 ## Releases
 
 Pre-built `.uf2` binaries for every supported variant are attached to each
 release — see **[Releases](https://github.com/UKTailwind/PicoMite/releases/latest)**.
+
+**Using UF2 Loader on an RP2040? Back up `A:` before upgrading.**
+PicoMite reserves the loader's flash sectors when it detects UF2 Loader.
+This can reduce the size of `A:`. If PicoMite cannot mount the existing
+filesystem at the new size, it reformats `A:` on first boot.
+
 Download the file matching your board and configuration and copy it to the
 Pico in BOOTSEL mode.
 
@@ -21,7 +30,7 @@ Clone the repository (the per-chip build directories are not part of the
 download — they are created automatically on the first build):
 
 ```
-git clone https://github.com/UKTailwind/PicoMite.git
+git clone https://github.com/RDeckard/PicoMite.git
 cd PicoMite
 ```
 
