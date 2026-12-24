@@ -148,13 +148,15 @@ OPTION AUTORUN 1
 CPU RESTART
 ```
 
-The board restarts and starts the program. If `OPTION WIFI` is set it joins your network first, which takes a few seconds, or up to half a minute if the network cannot be found. When you leave the program you are at the MMBasic command prompt, and you can load, write and run BASIC programs as usual: they do not change what is in the flash slot.
+The board restarts and starts the program. When you leave the program you are at the MMBasic command prompt, and you can load, write and run BASIC programs as usual: they do not change what is in the flash slot.
+
+**With Wi-Fi.** If `OPTION WIFI` is set, the board joins your network as it starts. With firmware newer than V8.00.00RC7 it does not wait for that: the program starts at once, and the board goes on trying to join in the background for as long as it takes. A program that needs the network waits for it where it first asks, for up to half a minute from the start, so the programs in this guide need nothing added. With V8.00.00RC7 and older the board joins first, which takes a few seconds, or up to half a minute if the network cannot be found, and then starts the program.
 
 - **To turn it off**, type `OPTION AUTORUN OFF`.
 - **To start a different program**, do the same again with `FLASH OVERWRITE 1` in place of `FLASH SAVE 1`.
 - **If slot 1 is already in use**, use slot 2 instead, in both commands. `FLASH LIST` shows what is in each slot.
 - **If the program crashes**, the board restarts and turns autorun off, so that you are back at the command prompt. `OPTION AUTORUN 1` turns it on again.
-- **If the program hangs** and you cannot leave it, restart the board and press Ctrl-C on the serial console while it says that it is connecting to Wi-Fi. The program is then not started.
+- **If the program hangs** and you cannot leave it, restart the board and press Ctrl-C on the serial console several times as it starts, from its first line on. The program is then not started. There are about two seconds to do it in; with V8.00.00RC7 and older, and Wi-Fi, there is also the time that it says it is connecting to Wi-Fi.
 - **After a firmware update**, you may need to set it up again, as an update can erase the flash slots.
 
 ### Leaving a Program
@@ -221,7 +223,7 @@ When a program ends, MMBasic tidies up after it: its files and directories are c
 
 **The network.** curl, the internet radio and MicroPython's network modules use the PicoMite's Wi-Fi, the board's module or a USB Wi-Fi adapter, once `OPTION WIFI` has joined it to your network: `MM.INFO(IP ADDRESS)` shows whether it has.
 
-**Memory.** A program is loaded into the PSRAM, and its working memory comes from the PSRAM's part of MMBasic's heap. The BBC Micro also copies its 6502 emulation into the processor's own memory (the SRAM) for speed, so it needs a free block of the SRAM heap, and the ZX Spectrum does the same with its Z80 emulation and its picture's code, which with its stack take about 70 KB. CP/M puts its Z80 emulation and the Z80's 64 KB of memory there, which with its stack take about 104 KB. The Commodore 64 puts the code that draws its picture there, and the line it is drawing, which with its stack take about 23 KB. The internet radio keeps its decoder's working memory there, about 55 KB, and its sound needs 8 KB more. The Maximite Orchestra keeps its mixer there, and the mixer's memory, which with its stack take about 64 KB, and its sound needs 8 KB more. The Jupiter Ace puts its Z80 emulation there, which with its stack take about 40 KB. The Dragon puts its 6809 emulation, its video chip and the rest of the machine there, which with its stack take about 52 KB, and its sound needs 8 KB more. The Acorn Atom puts its 6502 emulation there, which with its stack take about 36 KB, and its sound needs 8 KB more. The Acorn Electron puts its 6502 emulation and its picture's code there, which with its stack take about 25 KB, and its sound needs 8 KB more. The MSX puts its Z80 emulation and its video chip there, which with its stack take about 22 KB, and its sound needs 8 KB more. At 720x576 the PicoComputer 3's SRAM heap is 55.5 KB rather than 108 KB, as the screen's framebuffer is larger.
+**Memory.** A program is loaded into the PSRAM, and its working memory comes from the PSRAM's part of MMBasic's heap. The BBC Micro also copies its 6502 emulation into the processor's own memory (the SRAM) for speed, so it needs a free block of the SRAM heap, and the ZX Spectrum does the same with its Z80 emulation and its picture's code, which with its stack take about 70 KB. CP/M puts its Z80 emulation and the Z80's 64 KB of memory there, which with its stack take about 104 KB. The Commodore 64 puts the code that draws its picture there, and the line it is drawing, which with its stack take about 23 KB. The internet radio keeps its decoder's working memory there, about 55 KB, and its sound needs 8 KB more. The Maximite Orchestra keeps its mixer there, and the mixer's memory, which with its stack take about 64 KB, and its sound needs 8 KB more. The Jupiter Ace puts its Z80 emulation there, which with its stack take about 40 KB. The Dragon puts its 6809 emulation, its video chip and the rest of the machine there, which with its stack take about 52 KB, and its sound needs 8 KB more. The Acorn Atom puts its 6502 emulation there, which with its stack take about 36 KB, and its sound needs 8 KB more. The Acorn Electron puts its 6502 emulation and its picture's code there, which with its stack take about 25 KB, and its sound needs 8 KB more. The MSX puts its Z80 emulation and its video chip there, which with its stack take about 22 KB, and its sound needs 8 KB more. At 720x576 the PicoComputer 3's SRAM heap is 51.5 KB rather than 104 KB, as the screen's framebuffer is larger.
 
 ### If a Program Will Not Start
 
@@ -822,7 +824,7 @@ The other keys give what is printed on them, following `OPTION KEYBOARD`. The //
 
 Ctrl-C is an Apple key here, so it does not end the program: in Applesoft it stops a program.
 
-On the PicoCalc, F11 (the disks) is Ctrl+Shift+F1, F12 is Ctrl+Shift+F2, F9 and F10 are Shift with F4 and F5, and Ctrl+Alt+End is Ctrl+Alt+Shift+Del. It has no Pause key: Ctrl+Reset is Ctrl-F then r on the serial console.
+On the PicoCalc, F11 (the disks) is Ctrl+Shift+F1, F12 is Ctrl+Shift+F2, F9 and F10 are Shift with F4 and F5, and Ctrl+Alt+End is Ctrl+Alt+Shift+Del. Its CapsLk is the //e's Caps Lock the other way up: with CapsLk off you type capitals, and with it on, lower case, with Shift for a capital. It has no Pause key: Ctrl+Reset is Ctrl-F then r on the serial console.
 
 ### Joysticks
 
@@ -1164,11 +1166,12 @@ XRoar follows every cycle of the Dragon's processor and every line of its video 
 <!-- widths: 40,60 -->
 | CPU speed | On a PicoComputer 3 |
 |---|---|
+| 496 MHz: `OPTION RESOLUTION 640,496000` | The Dragon's full speed, every frame drawn, with 29% to 31% of the time to spare. For monitors that do not accept 75 Hz; it leaves the board very little margin. Firmware later than V8.00.00RC7 |
 | 472 MHz: `OPTION RESOLUTION 640,472000` | The Dragon's full speed, every frame drawn, with 23% of the time to spare. Firmware V8.00.00RC6 or later |
 | 378 MHz: `OPTION RESOLUTION 640,378000` | The Dragon's full speed, every frame drawn, with 4% to 9% to spare |
 | 315 MHz, the usual 640x480 | The Dragon's full speed, but only about two frames in three are drawn, so movement is less smooth |
 
-When it falls behind, it leaves out drawing a frame, never two in a row, so that the Dragon keeps its speed and its sound stays smooth. Do not run it at 504 MHz, the fastest 640x480 of V8.00.00RC5: there it stopped with a fault within a minute. V8.00.00RC6 has 472 MHz in its place.
+When it falls behind, it leaves out drawing a frame, never two in a row, so that the Dragon keeps its speed and its sound stays smooth. Do not run it at 504 MHz, the fastest 640x480 of V8.00.00RC5: there it stopped with a fault within a minute. V8.00.00RC6 has 472 MHz in its place, and firmware later than V8.00.00RC7 has 496 MHz as well.
 
 ### What You Need
 
@@ -2041,7 +2044,7 @@ Games you own go in folders of `/quest`. The folder's name tells ScummVM which g
 | samnmax, sam | Sam & Max Hit the Road | its data files |
 | ft, fulltp | Full Throttle | ft.la0 |
 
-Day of the Tentacle (CD) has been played on a PicoComputer 3 with its speech, music and the mouse, and on a PicoCalc with the keys. Full Throttle's tunes are up to 3 MB each, too big to load, so they are played from the SD card as they are needed: leave the card in while it runs. Its opening and first scene have been tried; it has not been played further. If a game does run out of memory, ScummVM says *there is no memory left*, with how much more it needed, and goes back to MMBasic after 5 seconds, or at once with Ctrl-C. The Dig (SCUMM v7, which FRANK Quest does not build in) and The Curse of Monkey Island (SCUMM v8) are not supported, nor are the other engines of the Colour Maximite 2's ScummVM (Sierra's, Gobliiins and Kyrandia), which are left out to leave the PSRAM to the games.
+Day of the Tentacle (CD) has been played on a PicoComputer 3 with its speech, music and the mouse, and on a PicoCalc with the keys. Full Throttle's tunes are up to 3 MB each, too big to load, so they are played from the SD card as they are needed: leave the card in while it runs. Its opening, the start of the motorcycle race and a short look at each of its rooms have been tried; it has not been played through. If a game runs out of memory or stops with an error, ScummVM shows the reason on the screen (*there is no memory left*, with how much more it needed, for example) and goes back to MMBasic after 5 seconds, or at once with Ctrl-C. The Dig (SCUMM v7, which FRANK Quest does not build in) and The Curse of Monkey Island (SCUMM v8) are not supported, nor are the other engines of the Colour Maximite 2's ScummVM (Sierra's, Gobliiins and Kyrandia), which are left out to leave the PSRAM to the games.
 
 ### Saving
 
@@ -2230,17 +2233,27 @@ A station's address in a string after a comma plays that station at once, withou
 RUN "B:/radio/radio.app", "http://stream.example.com/live.mp3"
 ```
 
+From the release after V8.00.00RC7, `-play` and a station's name opens the screen with that station playing:
+
+```
+RUN "B:/radio/radio.app", "-play BBC Radio 4"
+```
+
+A favourite of that name is taken first. Capitals do not matter, nor does anything in brackets after the favourite's name, so "BBC Radio 3" plays a favourite called BBC Radio 3 (128k), and "BBC Radio 4" never plays BBC Radio 4 Extra. If none of your favourites fits, the directory is searched, and the station of that name is played, or else the first one it gives, the most listened to. An address can be given in place of a name. If the Wi-Fi has not joined your network yet, the radio waits for it and then plays, so this is the way to have a station playing at switch-on (see *Starting a Program at Switch-On* in the Introduction). A favourite is the surer choice there, as it does not need the directory to answer.
+
 ### The Screen
 
 The screen is the same on every board, 53 characters across where it is 320 pixels wide. On a PicoComputer 3 it is shown in MODE 2 (320x240), so the monitor shows it large; on a PicoCalc it fills the 320x320 panel and the list is longer; on the WebMiteRP2350USB with a 320x240 panel it is the same picture as on a PicoComputer 3, at the panel's own size. It is worked from the keyboard, from a terminal on the serial console, or by touching it.
 
 - **The top line** has Stations and Podcasts, with the one you are in picked out. Tab changes between them. After it comes where you are: what a search was for, or the podcast whose episodes are listed. The time of day is at its right, or --:-- if the clock has not been set.
 - **The list** is the favourite stations, the stations a search found, the podcasts you follow or a search found, or a podcast's episodes. The arrows move the bar, and Enter plays the line or opens the podcast.
-- **What is playing** is below the list: Playing, Buffering, Opening or Paused, then its name; the title the station sends, or how far through an episode you are; its format; and two bars, for the sound in hand and the volume.
+- **What is playing** is below the list: Playing, Buffering, Opening, Rejoining, No network or Paused, then its name; the title the station sends, or how far through an episode you are; its format; and two bars, for the sound in hand and the volume.
 - **A line for messages**, which is also where you type a search.
 - **The keys** that do something where you are.
 
 What is playing goes on playing while you look through the lists, search, or read a podcast's episodes.
+
+From the release after V8.00.00RC7, the screen goes dim when nobody has touched it or pressed a key for a minute, to spare it: the same picture in darker colours, with the sound as it was. The next key or touch brings the colours back. A key also does what it always does. A touch only brings the colours back, so that a finger put anywhere to wake the screen does not stop the radio.
 
 ### Stations
 
@@ -2327,6 +2340,8 @@ About nine in ten of the directory's stations play. Most of the rest have gone, 
 
 **The best sound a station has.** A station on HLS often offers several bit rates. The radio takes the highest of them, and if your link proves too slow for it (the sound runs dry twice in a minute and a half) it takes the next one down, and says so. The BBC's stations are always opened this way, whichever of their entries in the directory you choose, so BBC Radio 3 plays at its best rate, 320 kbit/s in stereo, where your link allows.
 
+**When a station drops.** Many stations end a listener's connection after some hours, often after a day, and a network can fail for a while. The radio then joins the station again by itself, from the address you chose it by, so a station that gave out an address for one listen gives a new one. It tries after 1 second, then after 2, 4, 8, 15 and 30 seconds, and then every 30 seconds for as long as it takes. It says *Lost it (and why): trying again in 8 s*, and *Joined again* once it has. It does the same when a station goes quiet without dropping: nothing has come for 10 seconds, or there has been no sound for 15. While the Wi-Fi is down it shows *No network*, and tries again when the network is back. A station that has never played is given up after eight tries. If the Wi-Fi does not come back by itself, leave the radio (Q) and type `WEB CONNECT`.
+
 ### Going Back: a Concert from Its Start
 
 Some stations keep what they have sent for a while, and the radio can play any of it. The BBC's stations keep about six hours. So if a concert on BBC Radio 3 began at 19:00 and you sit down at 19:30, you can hear it from its start, at the same quality as the live broadcast, whether or not the radio was on at 19:00.
@@ -2377,7 +2392,8 @@ After the address, or in place of it, the string can have:
 <!-- widths: 25,75 -->
 | Option | What it does |
 |---|---|
-| -vol n | The volume, 0 to 100, for this run |
+| -play name | The screen, with the station of that name playing (see *Starting It*). The name is every word up to the next option |
+| -vol n | The volume, 0 to 100 |
 | -bw n | The highest bit rate, in bits a second, taken from an HLS station that offers several. It is 400000 unless you give it |
 | -back n | Starts a station n minutes behind its live broadcast, if it keeps that much (see *Going Back*) |
 | -text | Questions and answers at the console in place of the screen |
@@ -2385,7 +2401,7 @@ After the address, or in place of it, the string can have:
 | -k | HTTPS stations are not checked against cacert.pem |
 
 ```
-RUN "B:/radio/radio.app", "-vol 30"
+RUN "B:/radio/radio.app", "-play BBC Radio 4 -vol 30"
 ```
 
 ### Speed

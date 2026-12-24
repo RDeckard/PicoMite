@@ -2703,53 +2703,85 @@ int printWrappedText(const char *text, int screenWidth, int listcnt, int all)
 	return listcnt;
 }
 
-void cmd_help(void)
+/* Prefer an SD card override, but leave the internal reference available
+   when a card is absent or not configured. A failed SD probe can change
+   the current drive and MM.ERRNO. */
+static char *HelpFileName(void)
 {
-	getcsargs(&cmdline, 1);
-	char *path = "A:/help.txt";
+	char *name = "B:/PicoMite/help.txt";
 	if (SDCardConfigured())
 	{
-		// A missing SD card must not prevent use of the internal help file.
 		int oldfs = FatFSFileSystem, oldsave = FatFSFileSystemSave;
-		int oldabort = OptionFileErrorAbort;
+		int oldabort = OptionFileErrorAbort, olderrno = MMerrno;
 		OptionFileErrorAbort = 0;
-		if (ExistsFile("B:/PicoMite/help.txt") == 1)
-			path = "B:/PicoMite/help.txt";
+		int found = ExistsFile(name);
 		OptionFileErrorAbort = oldabort;
 		FatFSFileSystem = oldfs;
 		FatFSFileSystemSave = oldsave;
+		MMerrno = olderrno;
+		if (found == 1)
+			return name;
 	}
-	if (*path == 'A' && ExistsFile(path) != 1)
+	name = "A:/help.txt";
+	return ExistsFile(name) == 1 ? name : NULL;
+}
+
+// a line of help.txt in buff without its line end, and without what does not fit; 0 at the end of the file
+static int HelpLine(int fnbr, char *buff)
+{
+	char *in = buff;
+	if (FileEOF(fnbr))
+		return 0;
+	memset(buff, 0, STRINGSIZE);
+	while (!FileEOF(fnbr))
+	{
+		char c = FileGetChar(fnbr);
+		if (c == '\n')
+			break;
+		if (c == '\r')
+			continue;
+		if (in < buff + STRINGSIZE - 1)
+			*in++ = c;
+	}
+	return 1;
+}
+
+void cmd_help(void)
+{
+	getcsargs(&cmdline, 1);
+	char *name = HelpFileName();
+	if (name == NULL)
 		error("No B:/PicoMite/help.txt or A:/help.txt");
 	if (!argc)
 	{
 		MMPrintString("Enter help and the name of the command or function\r\nUse * for multicharacter wildcard or ? for single character wildcard\r\n");
+		return;
 	}
-	else
+	int fnbr = FindFreeFileNbr();
+	char *buff = GetTempStrMemory();
+	char *p = (char *)getCstring(argv[0]);
+	skipspace(p);
+	if (!BasicFileOpen(name, fnbr, FA_READ))
+		return;
+	int ListCnt = CurrentY / (FontTable[gui_font >> 4][1] * (gui_font & 0b1111)) + 2;
+	bool have = false; // buff has a topic's line, read as the end of the text before it
+	while (have || HelpLine(fnbr, buff))
 	{
-		int fnbr = FindFreeFileNbr();
-		char *buff = GetTempStrMemory();
-		if (!BasicFileOpen(path, fnbr, FA_READ))
-			return;
-		int ListCnt = CurrentY / (FontTable[gui_font >> 4][1] * (gui_font & 0b1111)) + 2;
-		char *p = (char *)getCstring(argv[0]);
-		bool match = false;
-		skipspace(p);
-		// Check each header as we reach it so neither drive needs a seek.
-		while (!FileEOF(fnbr))
+		have = false;
+		if (buff[0] != '~' || !pattern_matching(p, &buff[1], 0, 0))
+			continue;
+		while (HelpLine(fnbr, buff)) // the topic's text, up to the next topic's line
 		{
-			MMgetline(fnbr, buff);
 			if (buff[0] == '~')
 			{
-				if (match)
-					ListNewLine(&ListCnt, false);
-				match = pattern_matching(p, &buff[1], 0, 0);
+				have = true;
+				ListNewLine(&ListCnt, false);
+				break;
 			}
-			else if (match)
-				ListCnt = printWrappedText(buff, Option.Width - 1, ListCnt, false);
+			ListCnt = printWrappedText(buff, Option.Width - 1, ListCnt, false);
 		}
-		FileClose(fnbr);
 	}
+	FileClose(fnbr);
 }
 void MIPS16 cmd_run(void)
 {
@@ -3684,7 +3716,7 @@ void do_end(bool ecmd)
 				while (SerialTxStatus(FileTable[i].com) && !MMAbort)
 				{
 #ifdef PICOMITEWEB
-					if (WIFIconnected || WebScanActive)
+					if (WIFIconnected || WebScanActive || WifiJoining)
 						ProcessWeb(1);
 #endif
 					ProcessBT();

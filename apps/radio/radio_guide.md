@@ -40,13 +40,25 @@ with OPTION WIFI, then:
 RUN "A:/radio/radio.app"                                        the menus
 RUN "A:/radio/radio.app", http://stream.example.com/live.mp3    a station at once (the CMM2)
 RUN "B:/radio/radio.app", "http://stream.example.com/live.mp3"  (the PicoMite: the arguments are one string)
+RUN "B:/radio/radio.app", "-play BBC Radio 4"                   the menus, and that station playing (both machines)
 ```
+
+**A station from the start.** `-play` and a station's name opens the menus with it playing. A favourite of that name is
+taken first: the same name, or the same but for what is in brackets after it or the words before it, so `BBC Radio 3` is
+"BBC Radio 3 (128k)", and `BBC Radio 4` is never "BBC Radio 4 Extra". If no favourite fits, the directory is searched and
+the station of that name is played, or else the first it gives, the most listened to. Capitals do not matter, and an
+address may be given instead of a name. With no Wi-Fi yet it waits for it, so it can be started by OPTION AUTORUN; a
+favourite is the surer choice there, as it does not need the directory. `-vol` may follow: `"-play BBC Radio 4 -vol 30"`.
 
 With no address it shows its screen, worked from the machine's keyboard, from the serial console, or by touching
 it (`radio_touch.md`). The screen is the same on every machine, 320 pixels wide with 53 characters to a line:
 320x240 on the PicoMitePC3 and the Colour Maximite 2 (their 320x240 modes, so the monitor shows it large), and the
 PicoMitePicoCalc's own 320x320, whose list is longer. `docs/radio_screens` has pictures of the keyboard's screen as
 it was on 7 December, saved by the program itself, and `screens/` here of the finger's.
+
+After a minute without a key or a touch the screen goes dim (`scr_dim` in `screen.c`: the same picture, its colour map
+at three tenths), and the next one brings it back. A key acts as well; a touch on a dim screen does nothing else, as it
+may have landed on Stop or Quit. With `-v` the console says when it changes.
 
 - **Stations** lists the favourites. `S` and some words searches the radio-browser directory; Enter plays the line
   chosen; `F` keeps a station found (or the one playing) as a favourite; `A` plays an address typed in; `D` drops a
@@ -101,6 +113,16 @@ the HTTPS stations then fail on their certificates' dates.
 (400 kbit/s by default). If the sound then runs dry twice in a minute and a half, the link is too slow for it, and
 the next rate down is taken. The BBC's stations are always opened from their list of rates, whichever of them the
 directory's entry names, so BBC Radio 3 plays at 320 kbit/s (AAC, 48 kHz stereo) where the link allows.
+
+**When a station drops.** Many stations end a listener's connection after some hours (a day, often), and a network
+can fail. The station is then joined again from the address it was chosen by, its playlists, redirects and HLS master
+read again, so that an address handed out for one listen (with a token in it) is not asked again. It is tried after
+1 s, then 2, 4, 8, 15 and 30 s, and every 30 s from then on, for as long as it takes: *Lost it (why): trying again in
+8 s*, then *Joined again*. A station that goes quiet without dropping is treated the same: nothing has come for 10 s
+on a transfer the radio has not held back, or no sound for 15 s (a trickle, an HLS playlist that has stopped moving).
+While `net_poll` says the Wi-Fi is down it shows *No network*, and the tries wait for it, uncounted. A live HLS
+station gone back in (90 s or more behind) goes on from where it was. One that has never played is given up after
+eight tries, and an answer of 4xx then ends it at once, as before.
 
 **On a PicoMitePC3, turn Bluetooth off for it** (`OPTION RADIO WEB`). With the chip's Bluetooth half on, the WiFi
 brought 20 to 40 KB/s at best on the test board, and nothing for seconds at a time; with it off, a steady flow.

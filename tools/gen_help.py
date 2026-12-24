@@ -12,7 +12,7 @@ format contract.
 
 Reference file format:
   * CRLF line endings              - for compatibility with older readers
-  * every line < 200 characters    - the reader has a 256-byte buffer, unchecked
+  * every line < 200 characters    - keep lines within the 256-byte input buffer
   * ASCII, and in body lines also the box-drawing characters of code page
     437 (0xB3-0xDA), which MMBasic's fonts draw; cmd_help() prints body
     bytes as they are, but a topic name is typed, and tokenise() masks

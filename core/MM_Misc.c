@@ -3140,8 +3140,8 @@ void MIPS16 printoptions(void)
     if (Option.Resolution == R720x576)
         PO2StrInt("RESOLUTION", "720x576", Option.CPU_Speed);
     if (Option.Resolution == R640x480f315 || Option.Resolution == R640x480f252 || Option.Resolution == R640x480f378
-#ifdef RES640_472
-        || Option.Resolution == R640x480f472
+#ifdef RES640_HIGH
+        || Option.Resolution == R640x480f472 || Option.Resolution == R640x480f496
 #endif
     )
         PO2StrInt("RESOLUTION", "640x480", Option.CPU_Speed);
@@ -3952,10 +3952,12 @@ void MIPS16 disable_audio(void)
     if (!IsInvalidPin(Option.audio_i2s_bclk))
         ExtCfg(Option.audio_i2s_bclk, EXT_NOT_CONFIG, 0);
 
-    if (!IsInvalidPin(PINMAP[PinDef[Option.audio_i2s_bclk].GPno + 1]))
+    /* LRCK, the pin after BCLK: only with I2S set, as an unset BCLK has no GP number to look up in PINMAP */
+    if (!IsInvalidPin(Option.audio_i2s_bclk) && !IsInvalidPin(PINMAP[PinDef[Option.audio_i2s_bclk].GPno + 1]))
+    {
         ExtCurrentConfig[PINMAP[PinDef[Option.audio_i2s_bclk].GPno + 1]] = EXT_DIG_IN;
-    if (!IsInvalidPin(PINMAP[PinDef[Option.audio_i2s_bclk].GPno + 1]))
         ExtCfg(PINMAP[PinDef[Option.audio_i2s_bclk].GPno + 1], EXT_NOT_CONFIG, 0);
+    }
 
     if (!IsInvalidPin(Option.audio_i2s_data))
         ExtCurrentConfig[Option.audio_i2s_data] = EXT_DIG_IN;
@@ -7334,16 +7336,14 @@ void MIPS16 cmd_option(void)
         {
             if (argc == 3)
             {
-#ifdef RES640_472 /* 472000 too */
-                int i = getint(argv[2], Freq252P, Freq472P);
-                if (!(i == Freq252P || i == Freq480P || i == Freq378P || i == Freq472P))
+#ifdef RES640_HIGH /* 472000 and 496000 too */
+                int i = getint(argv[2], Freq252P, Freq496P);
+                if (!(i == Freq252P || i == Freq480P || i == Freq378P || i == Freq472P || i == Freq496P))
                     error("Invalid speed");
                 if (i == Freq472P)
-                {
-                    if (PC3Refuses472())
-                        error("472 MHz is too fast for this Pico Computer 3 (1.35 V core)");
                     Option.Resolution = R640x480f472;
-                }
+                else if (i == Freq496P)
+                    Option.Resolution = R640x480f496;
                 else
 #else
                 int i = getint(argv[2], Freq252P, Freq378P);
@@ -9374,6 +9374,8 @@ void MIPS16 fun_info(void)
     }
     else if (checkstring(ep, (unsigned char *)"IP ADDRESS"))
     {
+        if (CurrentLinePtr)
+            WifiJoinWait(0); // (a program's: the boot's join, if its first try is still going on)
         /* no interface at all if the radio didn't start */
         strcpy((char *)sret, netif_list ? ip4addr_ntoa(netif_ip4_addr(netif_list)) : "0.0.0.0");
         CtoM(sret);
@@ -9388,6 +9390,8 @@ void MIPS16 fun_info(void)
     }
     else if (checkstring(ep, (unsigned char *)"WIFI STATUS"))
     {
+        if (CurrentLinePtr)
+            WifiJoinWait(0);
         int live = cyw43_wifi_link_status(&cyw43_state, CYW43_ITF_STA);
         if (live < 0)
             iret = live;
@@ -9400,6 +9404,8 @@ void MIPS16 fun_info(void)
     }
     else if (checkstring(ep, (unsigned char *)"TCPIP STATUS"))
     {
+        if (CurrentLinePtr)
+            WifiJoinWait(0);
         iret = cyw43_tcpip_link_status(&cyw43_state, CYW43_ITF_STA);
         targ = T_INT;
         return;

@@ -4,8 +4,9 @@
      RUN "radio.app"                                               its menus: favourites, search, podcasts
      RUN "radio.app", "http://stream.example.com/live.mp3"         (the PicoMite: the arguments are one string)
      RUN "radio.app", https://example.com/station.pls -vol 60      (the CMM2: as typed)
+     RUN "radio.app", "-play BBC Radio 4"                          its menus, and that station playing (both machines)
 
-     radio [ADDRESS|FILE] [-vol 0-100] [-back MINUTES] [-text] [-keys] [-v] [-k] [-ca FILE] [-t SECONDS] [-n] [-f] [-w OUT.WAV] [-bw BITS]
+     radio [ADDRESS|FILE | -play STATION] [-vol 0-100] [-back MINUTES] [-text] [-keys] [-v] [-k] [-ca FILE] [-t SECONDS] [-n] [-f] [-w OUT.WAV] [-bw BITS]
 
    ADDRESS is a station's stream (MP3 or AAC, over HTTP or HTTPS, with or without ICY titles; or HLS), a .m3u or
    .pls playlist that leads to one, or an MP3 or AAC file on a server; FILE is one on the card. With neither, the
@@ -15,6 +16,8 @@
    While it plays:  + and -  the volume      M  mute       Space  pause (a file or an episode)
                     , and .  back and on 30 s (an episode)  F  keep the station as a favourite
                     I  what is playing      Q or Esc  stop (Ctrl-C ends the program)
+     -play STATION  the screens, with that station playing: a favourite of that name, or else the directory's (the words
+               up to the next option; or an address). With no network yet it is waited for: for OPTION AUTORUN
      -v        a line of figures each second (-v -v: libcurl's own account of each connection as well)
      -k        certificates are not checked
      -ca FILE  the CA bundle (default: cacert.pem beside the app, then A:/, B:/, A:/curl/, B:/curl/); with none
@@ -97,7 +100,8 @@ static unsigned stack_used(void) {
 #define VOLUME_FIRST 50                         /* the volume before any is kept in stations.txt */
 static int volume = -1, muted, verbose, limit, out = OUT_SOUND, ended_program, text_only;
 int ui_keys_only;                               /* -keys: the screens as a keyboard's, though there is a touch screen */
-static char datadir[200], stations_txt[220], podcasts_txt[220];
+const char *ui_play;                            /* -play */
+static char datadir[200], stations_txt[220], podcasts_txt[220], play_name[300];
 entry favs[FAVS], subs[FAVS], found[FOUND];     /* (ui.c's too) */
 episode eps[EPS];
 
@@ -173,7 +177,7 @@ static void keep(const entry *e) {
    is stopped. fav: what F keeps, or NULL. Returns 0, or 1 if it could not be played. */
 static int play(const char *url, const char *path, const entry *fav) {
     char buf[160];
-    int st, last_st = -1, said_format = 0, said_playing = -1, pause = 0, c, failed = 0;
+    int st, last_st = -1, said_format = 0, said_playing = -1, pause = 0, c, failed = 0, lost = 0, last_fails = 0, last_offline = 0;
     uint64_t t0, now, t_poll = 0, t_stat = 0, last_us = 0, gap, worst_gap = 0, t_loop;
     uint32_t last_bytes = 0;
 
@@ -189,12 +193,18 @@ static int play(const char *url, const char *path, const entry *fav) {
         gap = now - t_loop;                     /* the longest the loop was away: what the sound ring must cover */
         t_loop = now;
         if(gap > worst_gap && player_playing()) worst_gap = gap;
-        if(st != last_st) {
+        if(st != last_st || (st == SRC_WAIT && (sinfo.fails != last_fails || sinfo.offline != last_offline))) {
             if(st == SRC_OPENING && last_st != SRC_WAIT) printf("Opening %s\n", sinfo.url);
+            else if(st == SRC_STREAM && lost) { puts("Joined again"); lost = 0; }
             else if(st == SRC_STREAM && sinfo.connects <= 1 && sinfo.name[0]) printf("Station: %s%s%s%s\n", sinfo.name, sinfo.genre[0] ? " (" : "", sinfo.genre, sinfo.genre[0] ? ")" : "");
-            else if(st == SRC_WAIT) printf("Lost it (%s): trying again\n", sinfo.error);
-            else if(st == SRC_FAILED) { printf("Cannot play it: %s\n", sinfo.error); failed = 1; break; }
+            else if(st == SRC_WAIT) {
+                if(!sinfo.offline) printf("Lost it (%s): trying again in %d s\n", sinfo.error, sinfo.wait_s);
+                else if(!last_offline) puts("No network: waiting for it");
+                lost = 1;
+            } else if(st == SRC_FAILED) { printf("Cannot play it: %s\n", sinfo.error); failed = 1; break; }
             last_st = st;
+            last_fails = sinfo.fails;
+            last_offline = sinfo.offline;
         }
         if(!said_format && pinfo.dec != NULL && pinfo.decoded >= 3) { printf("%s\n", radio_format(buf, sizeof buf)); said_format = 1; if(path || source_behind(NULL) >= 90) progress(); }
         if(sinfo.title_changed) { sinfo.title_changed = 0; printf("Title: %s\n", sinfo.title); }
@@ -378,8 +388,47 @@ static void menu(void) {
     }
 }
 
+/* The arguments a word each. On the CMM2 a string in quotes is one word, spaces and all, where the PicoMite takes it
+   apart: one that starts with an option is taken apart here, so that "-play BBC Radio 4 -vol 30" does on both. */
+static int split(int argc, char **argv, char **word, int max) {
+    static char text[600];
+    size_t used = 0;
+    int n = 0;
+    for(int i = 0; i < argc && n < max; i++) {
+        size_t len = strlen(argv[i]) + 1;
+        if(i == 0 || argv[i][0] != '-' || strchr(argv[i], ' ') == NULL || used + len > sizeof text) { word[n++] = argv[i]; continue; }
+        memcpy(text + used, argv[i], len);
+        for(char *p = strtok(text + used, " "); p != NULL && n < max; p = strtok(NULL, " ")) word[n++] = p;
+        used += len;
+    }
+    return n;
+}
+
+/* -play at the console (-text, and a PC): as the screens' (ui.c, play_named), but tried once */
+static int play_named(const char *words) {
+    char err[160];
+    entry typed;
+    const entry *e = NULL;
+    int i, n = lib_load(stations_txt, favs, FAVS);
+    if(strstr(words, "://") != NULL) {
+        memset(&typed, 0, sizeof typed);
+        snprintf(typed.url, sizeof typed.url, "%s", words);
+        snprintf(typed.name, sizeof typed.name, "%.90s", words);
+        e = &typed;
+    } else if((i = lib_named(words, favs, n, LIB_OWN)) >= 0) e = &favs[i];
+    else {
+        int m = lib_stations(words, found, FOUND, err, sizeof err);
+        if((i = lib_named(words, found, m, LIB_FOUND)) >= 0) e = &found[i];
+        else if((i = lib_named(words, favs, n, LIB_LIKE)) >= 0) e = &favs[i];
+        else { printf(m < 0 ? "The search failed: %s\n" : "No station found called %s\n", m < 0 ? err : words); return 1; }
+    }
+    printf("\n%s\n", e->name);
+    return play(e->url, NULL, e);
+}
+
 int main(int argc, char **argv) {
     const char *url = NULL, *ca = NULL, *wav = NULL, *slash;
+    char *word[64];
     int verify = 1, rate, bad = 0, r = 0;
     volatile uint8_t top = 0;
 
@@ -390,8 +439,18 @@ int main(int argc, char **argv) {
     }
     (void)top;
 
+    argc = split(argc, argv, word, 64);
+    argv = word;
     for(int i = 1; i < argc; i++) {
-        if(!strcmp(argv[i], "-vol") && i + 1 < argc) volume = atoi(argv[++i]);
+        if(!strcmp(argv[i], "-play")) {         /* a station's name: every word up to the next option */
+            while(i + 1 < argc && !(argv[i + 1][0] == '-' && argv[i + 1][1] != 0)) {
+                size_t n = strlen(play_name);
+                snprintf(play_name + n, sizeof play_name - n, "%s%s", n ? " " : "", argv[++i]);
+            }
+            if(play_name[0]) ui_play = play_name;
+            else bad = 1;
+        }
+        else if(!strcmp(argv[i], "-vol") && i + 1 < argc) volume = atoi(argv[++i]);
         else if(!strcmp(argv[i], "-ca") && i + 1 < argc) ca = argv[++i];
         else if(!strcmp(argv[i], "-t") && i + 1 < argc) limit = atoi(argv[++i]);
         else if(!strcmp(argv[i], "-w") && i + 1 < argc) wav = argv[++i];
@@ -406,8 +465,8 @@ int main(int argc, char **argv) {
         else if(argv[i][0] != '-' && url == NULL) url = argv[i];
         else bad = 1;
     }
-    if(bad) {
-        puts("radio [ADDRESS|FILE] [-vol 0-100] [-back MINUTES] [-text] [-keys] [-v] [-k] [-ca FILE] [-t SECONDS] [-n] [-f] [-w OUT.WAV] [-bw BITS]");
+    if(bad || (url != NULL && ui_play != NULL)) {
+        puts("radio [ADDRESS|FILE | -play STATION] [-vol 0-100] [-back MINUTES] [-text] [-keys] [-v] [-k] [-ca FILE] [-t SECONDS] [-n] [-f] [-w OUT.WAV] [-bw BITS]");
         return 2;
     }
 #ifdef HOST
@@ -442,6 +501,7 @@ int main(int argc, char **argv) {
 #ifndef HOST
     else if(!text_only && out == OUT_SOUND && ui_run(datadir, &volume, verbose) >= 0) ;    /* the screens (ui.c) */
 #endif
+    else if(ui_play != NULL) r = play_named(ui_play);
     else menu();
     if(url == NULL) keep_volume();
     source_close();

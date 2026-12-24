@@ -75,7 +75,11 @@ static uint64_t note_until;
 static int typing, typed_len;
 static char typed[300];
 static int playing, paused, last_st, said_format;   /* playing: 0 nothing, 1 a station or an address, 2 an episode */
+static int lost, last_fails, last_offline;      /* lost: dropped, and not yet joined again */
 static entry now;
+static const char *wanted;                      /* -play: still to be found and played, or NULL */
+static uint64_t wanted_at;
+static int wanted_tries, wanted_told;
 
 /* The screen, in pixels from its top:
      0                 Stations | Podcasts, and where one is within them      TAB_H
@@ -110,6 +114,28 @@ static void layout(void) {
     y_typed = y_osk - TYPED_H;
 }
 static int list_rows(void) { return n_rows; }
+
+/* The screen is dimmed after a minute without a key or a touch, to spare it: the radio plays for hours on the same
+   picture. The next one brings its colours back (Peter, 23 December 2026). */
+#define DIM_AFTER 60000000u
+static int dimmed;
+static uint64_t input_at;                       /* the last key or touch */
+
+static int awake(void) {                        /* a key or a touch has come: 1 if the screen was dimmed */
+    int was = dimmed;
+    input_at = now_us();
+    if(was) {
+        scr_dim(dimmed = 0);
+        if(chatty) printf("[ui] screen bright\n");
+    }
+    return was;
+}
+
+static void dim(void) {
+    if(dimmed || now_us() - input_at < DIM_AFTER) return;
+    scr_dim(dimmed = 1);
+    if(chatty) printf("[ui] screen dimmed\n");
+}
 
 static void say(int colour, const char *fmt, ...) {
     va_list ap;
@@ -253,7 +279,8 @@ static void draw_panel(void) {
     if(osk_shown) { draw_typed(); return; }
     if(playing) {
         if(paused) state = "Paused", colour = C_WARN;
-        else if(!said_format) state = last_st == SRC_WAIT ? "Rejoining" : "Opening", colour = C_WARN;
+        else if(lost) state = sinfo.offline ? "No network" : "Rejoining", colour = C_WARN;
+        else if(!said_format) state = "Opening", colour = C_WARN;
         else if(player_playing()) state = "Playing", colour = C_GOOD;
         else state = "Buffering", colour = C_WARN;
     }
@@ -434,10 +461,12 @@ static void stop(void) {
 
 static void begin(const char *name) {
     stop();
+    wanted = NULL;                              /* (something else was chosen first) */
     memset(&now, 0, sizeof now);
     snprintf(now.name, sizeof now.name, "%s", name);
     last_st = -1;
     said_format = 0;
+    lost = last_fails = last_offline = 0;
     player_reset();
     player_volume(muted ? 0 : *vol);
     dirty |= D_PANEL;
@@ -465,10 +494,19 @@ static void pump(void) {
     if(!playing) return;
     st = source_pump();
     player_step();
-    if(st != last_st) {
+    if(st != last_st || (st == SRC_WAIT && (sinfo.fails != last_fails || sinfo.offline != last_offline))) {
         if(st == SRC_FAILED) { say(C_BAD, "Cannot play it: %s", sinfo.error); stop(); return; }
-        if(st == SRC_WAIT) say(C_WARN, "Lost it (%s): trying again", sinfo.error);
+        if(st == SRC_WAIT) {
+            if(!sinfo.offline) say(C_WARN, "Lost it (%s): trying again in %d s", sinfo.error, sinfo.wait_s);
+            else if(!last_offline) say(C_WARN, "No network: waiting for it");
+            lost = 1;
+        } else if(st == SRC_STREAM && lost) {
+            say(C_TEXT, "Joined again");
+            lost = 0;
+        }
         last_st = st;
+        last_fails = sinfo.fails;
+        last_offline = sinfo.offline;
         dirty |= D_PANEL;
     }
     if(!said_format && pinfo.dec != NULL && pinfo.decoded >= 3) {
@@ -543,6 +581,59 @@ static void feed(const entry *pod) {
     snprintf(crumb[V_EPS], sizeof crumb[V_EPS], "%.90s", title[0] ? title : pod->name);
     say(C_TEXT, "Its newest %d episodes", m);
     show(V_EPS);
+}
+
+/* -play's station (radio.h, lib_named): a favourite is played at once, and waits for the network by itself; the
+   directory is asked when there is a network, five times if it does not answer. */
+static void play_named(void) {
+    char err[160];
+    entry e;
+    int i, m;
+    if(strstr(wanted, "://") != NULL) {
+        memset(&e, 0, sizeof e);
+        snprintf(e.url, sizeof e.url, "%s", wanted);
+        snprintf(e.name, sizeof e.name, "%.90s", wanted);
+        play_station(&e);
+        return;
+    }
+    if((i = lib_named(wanted, favs, count[V_FAVS], LIB_OWN)) >= 0) {
+        sel[V_FAVS] = i;
+        move(0);
+        play_station(&favs[i]);
+        return;
+    }
+    if(cmm2->net_poll() == 1) {
+        if(!wanted_told++) say(C_WARN, "No network: waiting for it, to find %s", wanted);
+        note_until = now_us() + 3000000u;       /* (shown until there is one) */
+        wanted_at = now_us() + 1000000u;
+        return;
+    }
+    snprintf(err, sizeof err, "Looking for %.100s...", wanted);
+    waiting(err);
+    m = lib_stations(wanted, found, FOUND, err, sizeof err);
+    if(m < 0 && ++wanted_tries < 5) {
+        say(C_WARN, "The search failed: %s", err);
+        wanted_at = now_us() + 5000000u;
+        return;
+    }
+    if((i = lib_named(wanted, found, m, LIB_FOUND)) >= 0) {
+        count[V_FOUND] = m;
+        count[V_PFOUND] = 0;
+        snprintf(crumb[V_FOUND], sizeof crumb[V_FOUND], "found for \"%.60s\"", wanted);
+        top[V_FOUND] = 0;
+        sel[V_FOUND] = i;
+        show(V_FOUND);
+        move(0);
+        play_station(&found[i]);
+    } else if((i = lib_named(wanted, favs, count[V_FAVS], LIB_LIKE)) >= 0) {
+        sel[V_FAVS] = i;
+        move(0);
+        play_station(&favs[i]);
+    } else {
+        if(m < 0) say(C_BAD, "The search failed: %s", err);
+        else say(C_BAD, "No station found called %s", wanted);
+        wanted = NULL;
+    }
 }
 
 static void keep(void) {
@@ -640,6 +731,7 @@ static void typed_key(int c) {
 
 static void key(int c) {
     char path[260];
+    awake();
     if(c == K_F12 || c == K_CTRLP) {            /* (while something is typed too: the keyboard's picture) */
         snprintf(path, sizeof path, "%sshot%02d.bmp", dir, ++shots);
         if(scr_save(path) == 0) printf("The screen is in %s\n", path);  /* (not on the screen: the next picture would show it) */
@@ -647,6 +739,7 @@ static void key(int c) {
         return;
     }
     if(typing) { typed_key(c); return; }
+    if(c == 's' || c == 'S' || c == 'a' || c == 'A' || c == 'x' || c == 'X') wanted = NULL;    /* (-play's: given up for this) */
     switch(c) {
     case K_UP:    move(-1); break;
     case K_DOWN:  move(1); break;
@@ -818,7 +911,9 @@ static void touches(void) {                     /* 50 times a second */
         t_gone = 0;
         t_x = t[0] < 0 ? 0 : t[0] >= scr_w ? scr_w - 1 : t[0];
         t_y = t[1] < 0 ? 0 : t[1] >= scr_h ? scr_h - 1 : t[1];
-        if(!t_down) touch_down(t_x, t_y);
+        if(awake() && !t_down) t_down = 1, t_on = P_NONE;       /* (a touch on a dimmed screen only brings it back: it may
+                                                                   have landed on Stop or Quit) */
+        else if(!t_down) touch_down(t_x, t_y);
         else touch_held(t_x, t_y);
     } else if(t_down && (from_sim || ++t_gone >= 2)) touch_up();     /* (a screen's own: gone for two readings) */
 }
@@ -890,9 +985,13 @@ int ui_run(const char *datadir, int *volume_kept, int verbose) {
         say(C_WARN, "Clock not set, so HTTPS will fail: OPTION TIMEZONE");
         note_until = now_us() + 60000000u;
     }
+    wanted = ui_play;
+    dimmed = 0;
+    input_at = now_us();
     while(!quit) {
         pump();
         t = now_us();
+        if(wanted != NULL && !(dirty & D_ALL) && t >= wanted_at) play_named();    /* (once the screen has been drawn) */
         if(t - t_poll >= 2000) {                /* (often: a Bluetooth speaker is fed by the firmware's poll) */
             t_poll = t;
             if(cmm2->poll()) { ended_program = 1; break; }
@@ -906,6 +1005,7 @@ int ui_run(const char *datadir, int *volume_kept, int verbose) {
                 if(alone) key(27);
             }
             touches();
+            dim();
         }
         if(!have_touch && t - t_find >= 1000000u) { find_touch(); t_find = t; }
         settle();

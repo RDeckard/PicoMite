@@ -31,8 +31,9 @@ typedef struct {
     const codec *dec;                           /* NULL until the stream's kind is known */
     int rate, channels, flags;                  /* the last frame's */
     int out_rate;                               /* the sound's */
-    uint32_t bytes_in;                          /* taken from the stream ring by the decoder */
-    uint32_t frames_in, frames_out;             /* decoded (at rate), and put in the sound ring (at out_rate) */
+    uint64_t bytes_in;                          /* taken from the stream ring by the decoder */
+    uint64_t frames_in, frames_out;             /* decoded (at rate), and put in the sound ring (at out_rate): 64 bits,
+                                                   as 32 at 48 kHz last only 24.9 hours, and a station plays for days */
     uint32_t decoded;                           /* decoder calls that made sound */
     uint32_t errors, junk;                      /* frames the decoder refused, bytes passed over looking for a frame */
     uint32_t underruns, fills;                  /* fill found the ring short; fill's calls */
@@ -60,13 +61,15 @@ int  player_short(void);                        /* the sound decoded is running 
 void player_volume(int percent);
 int  player_wav(const char *name);              /* what is played also to a WAV file: 0, or -1 */
 int  player_playing(void);
+int  player_starved(void);                      /* the sound has run out (not paused, nor waiting on nothing) */
 void player_pause(int on);                      /* silence, and nothing lost, until it is taken off */
 
 /* ---- source.c ---- */
 #define SRC_IDLE     0
 #define SRC_OPENING  1                          /* connecting, redirects, a playlist being read */
 #define SRC_STREAM   2                          /* bytes arriving */
-#define SRC_WAIT     3                          /* dropped: joining again shortly */
+#define SRC_WAIT     3                          /* dropped: joining again shortly (sinfo.wait_s), or when the network is
+                                                   back (sinfo.offline) */
 #define SRC_DONE     4                          /* a file's end */
 #define SRC_FAILED   5
 
@@ -80,6 +83,8 @@ typedef struct {
     int title_changed;                          /* set with each new title: radio.c prints it and clears this */
     int stepped;                                /* set to the new rate (kbit/s) when an HLS station is taken at a lower one,
                                                    the link having proved too slow: said and cleared likewise */
+    int fails, wait_s, offline;                 /* SRC_WAIT's: the tries failed in a row, the seconds to the next, and 1
+                                                   while the network is down (the next waits for it) */
     char error[256];
 } source_info;
 extern source_info sinfo;
@@ -109,6 +114,12 @@ int  lib_stations(const char *words, entry *out, int max, char *err, size_t errs
 int  lib_podcasts(const char *words, entry *out, int max, char *err, size_t errsize);
 int  lib_feed(const char *url, episode *out, int max, char *title, size_t tsize, char *err, size_t errsize);
 int  lib_load(const char *file, entry *out, int max);              /* a list on the card, "name|address" a line */
+/* the entry called words (-play), or -1. LIB_OWN: among the favourites, the same name, or the same but for what is in
+   brackets after it or the words before it ("Radio 4" is "BBC Radio 4 (128k)", never "BBC Radio 4 Extra").
+   LIB_FOUND: among what the directory found, the same name, the same but for the brackets, or else the first, the
+   most listened to. LIB_LIKE: a favourite with the words anywhere in its name. */
+enum { LIB_OWN, LIB_FOUND, LIB_LIKE };
+int  lib_named(const char *words, const entry *e, int n, int how);
 extern int lib_volume;                                             /* and the last one read's "volume=NN" line, or -1 */
 int  lib_save(const char *file, const entry *e, int n, int volume);   /* volume: that line written first, or -1 for none */
 
@@ -122,6 +133,7 @@ const char *radio_format(char *buf, size_t size);                  /* "AAC, 4800
 void radio_episode_path(const char *url, const char *datadir, char *path, size_t size);   /* its file in the folder pod */
 /* the screens: 0 when the user leaves, 1 if Ctrl-C ended the program; volume is kept in stations.txt */
 int  ui_run(const char *datadir, int *volume, int verbose);
+extern const char *ui_play;                     /* -play: the station played as the screens open, or NULL */
 extern int ui_keys_only;                        /* -keys: the screens laid out for a keyboard, a touch screen not looked for */
 int  radio_clock_unset(void);                   /* 1 if the machine's clock has not been set: certificates will fail */
 /* A page read whole, each piece handed to sink, which returns non-zero to stop it there. 0, or -1 with why in err.

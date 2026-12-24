@@ -3,7 +3,18 @@
 Firmware source for **MMBasic** running on the Raspberry Pi RP2040 and RP2350 —
 the PicoMite, WebMite, PicoMiteVGA and PicoMiteHDMI variants.
 
-For this fork's PicoCalc changes, [build from source](#building).
+## PicoCalc builds
+
+This fork adds standby and power-off on the PicoCalc. Use `CPU STANDBY`
+to pause a session, then tap ON/OFF to resume. `OPTION AUTOSLEEP 300`
+enables a five-minute idle timeout at the prompt, in EDIT and in FM.
+`OPTION AUTOSLEEP OFF` disables it. Save your work before `CPU POWEROFF`.
+
+In this fork, [HELP](docs/HELP_File_Format.md) uses `B:/PicoMite/help.txt`
+when present and falls back to `A:/help.txt`. The [File Manager](docs/FM_User_Manual.md)
+reopens on the last selected file when it is still available.
+
+[Build from source](#building) for your board.
 Use `-DCOMPILE=PICO` on the RP2040. The `PICOCALC` target is for RP2350B
 boards with 16 MB of flash and PSRAM.
 

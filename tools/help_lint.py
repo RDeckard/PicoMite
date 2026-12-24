@@ -9,7 +9,7 @@ pattern_matching() in third_party_mod/ff.c.
 Checks:
   * every topic header is reachable by typing its own name at HELP
   * CRLF endings (for compatibility with older readers)
-  * no line >= 256 bytes (the reader's buffer, which it does not bound-check)
+  * no line >= 256 bytes (the reader truncates longer lines)
   * ASCII; in body lines also code page 437's box drawing (0xB3-0xDA), which
     cmd_help() prints as it is and MMBasic's fonts draw; header lines 7-bit
     only (the name is typed, and tokenise() masks input with & 0x7f)
