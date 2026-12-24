@@ -1451,8 +1451,8 @@ destabilises.
 ~CPU POWEROFF
 CPU POWEROFF
 
-PICOCALC ONLY Shuts down the RP2040 PicoMite and discards unsaved work. Save
-your work and close all files before using this command.
+PICOCALC ONLY Shuts down the PicoCalc and discards unsaved work. Save your
+work and close all files before using this command.
 
 ~CPU RESTART
 CPU RESTART
@@ -1477,8 +1477,8 @@ and without restarting the firmware. 'n' has the same range as OPTION CPUSPEED
 ~CPU STANDBY
 CPU STANDBY
 
-PICOCALC ONLY Pauses the session on the RP2040 PicoMite. Tap ON/OFF to resume
-with unsaved edits intact.
+PICOCALC ONLY Pauses your session. Tap ON/OFF to resume with unsaved edits
+intact.
 
 ~CSUB
 CSUB name [type  [, type]  ...]
@@ -5412,8 +5412,8 @@ Described with the rest of its family:  HELP MM.INFO$(MODIFIED)
 ~MM.INFO(OPTION AUTOSLEEP)
 MM.INFO(OPTION AUTOSLEEP)
 
-PICOCALC ONLY Returns the automatic standby delay on the RP2040 PicoMite in
-seconds, or 0 if disabled.
+PICOCALC ONLY Returns the automatic standby delay in seconds, or 0 if
+disabled.
 
 ~MM.INFO(OPTION TIMEZONE)
 MM.INFO(OPTION TIMEZONE)
@@ -5535,9 +5535,9 @@ START's SIZE.
 ~MM.INFO(STANDBY)
 MM.INFO(STANDBY)
 
-PICOCALC ONLY Returns the last standby mode on the RP2040 PicoMite as a
-string. The result is "NONE" before the first standby, "LIGHT" for light
-standby or "SLEEP" if the processor entered sleep mode.
+PICOCALC ONLY Returns the last standby mode as a string. The result is "NONE"
+before the first standby, "LIGHT" for light standby or "SLEEP" for RP2040
+sleep.
 
 ~MM.INFO(SYSTEM HEAP)
 MM.INFO(SYSTEM HEAP)
@@ -5682,8 +5682,8 @@ The version number of the firmware (MM.VER converts to this)
 ~MM.INFO(WAKE)
 MM.INFO(WAKE)
 
-PICOCALC ONLY Returns the last wake source on the RP2040 PicoMite as a string.
-The initial value is "NONE".
+PICOCALC ONLY Returns the last wake source as a string. The initial value is
+"NONE".
 
 ~MM.INFO(WRITEBUFF)
 MM.INFO(WRITEBUFF)
@@ -6030,8 +6030,8 @@ will cause the current program in program memory to be run.
 OPTION AUTOSLEEP seconds
 OPTION AUTOSLEEP OFF
 
-PICOCALC ONLY Sets the idle time before standby on the RP2040 PicoMite (1 to
-65535 seconds). The default is OFF.
+PICOCALC ONLY Sets the idle time before standby (1 to 65535 seconds). The
+default is OFF.
 
 ~OPTION BACKLIGHT KBD
 OPTION BACKLIGHT KBD n

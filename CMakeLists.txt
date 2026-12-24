@@ -529,6 +529,14 @@ else()
 	endif()
 endif()
 
+option(PICOMITE_PICO2_W_UF2LOADER "Pico 2 W on pelrun UF2 Loader (8 KiB + 4088 KiB App)" OFF)
+if(PICOMITE_PICO2_W_UF2LOADER)
+	if(NOT COMPILE STREQUAL "PICORP2350")
+		message(FATAL_ERROR "PICOMITE_PICO2_W_UF2LOADER requires COMPILE=PICORP2350")
+	endif()
+	set(_PM_BOARD pico2_w)
+endif()
+
 # Force PICO_BOARD on every configure so a build directory reused across
 # variants (your VSCode workflow) never inherits a stale board from
 # CMakeCache.txt. FORCE overwrites any previously cached value, including the
@@ -852,6 +860,12 @@ endif()
 
 pico_generate_pio_header(PicoMite ${CMAKE_CURRENT_LIST_DIR}/io/PicoMiteI2S.pio)
 
+if(PICOMITE_PICO2_W_UF2LOADER)
+	# UF2 Loader v2.4.1 erases one extra sector. Keep the existing options and program layout.
+	set_source_files_properties(input/Keyboard.c graphics/SSD1963.c misc/Custom.c io/Audio.c PROPERTIES COMPILE_FLAGS -Os)
+	target_compile_definitions(PicoMite PRIVATE PICOMITE_PICO2_W_UF2LOADER=1)
+endif()
+
 if(IS_FULL_RP2040)
 	set_source_files_properties(input/mouse.c PROPERTIES COMPILE_FLAGS -Os)
 	set_source_files_properties(input/Keyboard.c PROPERTIES COMPILE_FLAGS -Os)
@@ -942,7 +956,7 @@ target_compile_definitions(PicoMite PRIVATE
 	# MULT < 174; here MULT ~= ms of startup delay, so 160 ~= 160 ms with margin.
 	PICO_XOSC_STARTUP_DELAY_MULTIPLIER=160
 	PICO_CLOCK_AJDUST_PERI_CLOCK_WITH_SYS_CLOCK
-	PICO_FLASH_SIZE_BYTES=16777216
+	PICO_FLASH_SIZE_BYTES=$<IF:$<BOOL:${PICOMITE_PICO2_W_UF2LOADER}>,4194304,16777216>
 	PICO_CORE1_STACK_SIZE=0x00
 	GCODE
 )

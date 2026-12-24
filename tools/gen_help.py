@@ -1066,14 +1066,14 @@ BASE$(16, ...).  Use BASE$ directly for any other base.
 See also: BIN$, OCT$, HEX$, STR$, VAL"""),
     "CPU POWEROFF": ("COMMAND", ["CPU POWEROFF"], """\
 PICOCALC ONLY
-Shuts down the RP2040 PicoMite and discards unsaved work. Save your work
+Shuts down the PicoCalc and discards unsaved work. Save your work
 and close all files before using this command.
 
 Shutdown can take several seconds. To resume the same session later,
 use CPU STANDBY."""),
     "CPU STANDBY": ("COMMAND", ["CPU STANDBY"], """\
 PICOCALC ONLY
-Pauses the session on the RP2040 PicoMite. Tap ON/OFF to resume with
+Pauses your session. Tap ON/OFF to resume with
 unsaved edits intact.
 
 You can also tap ON/OFF to enter standby. A program resumes at the next
@@ -1083,7 +1083,7 @@ Standby still uses battery power. Save your work before a long break.
 Use OPTION AUTOSLEEP for automatic standby."""),
     "OPTION AUTOSLEEP": ("OPTION", ["OPTION AUTOSLEEP seconds", "OPTION AUTOSLEEP OFF"], """\
 PICOCALC ONLY
-Sets the idle time before standby on the RP2040 PicoMite (1 to 65535
+Sets the idle time before standby (1 to 65535
 seconds). The default is OFF.
 
 The timer runs at the prompt, in EDIT and in FM. It does not interrupt
@@ -1093,18 +1093,18 @@ For a five-minute delay, use OPTION AUTOSLEEP 300. The setting survives
 a restart. Read it with PRINT MM.INFO(OPTION AUTOSLEEP)."""),
     "MM.INFO(OPTION AUTOSLEEP)": ("FUNCTION", ["MM.INFO(OPTION AUTOSLEEP)"], """\
 PICOCALC ONLY
-Returns the automatic standby delay on the RP2040 PicoMite in seconds,
+Returns the automatic standby delay in seconds,
 or 0 if disabled."""),
     "MM.INFO(STANDBY)": ("FUNCTION", ["MM.INFO(STANDBY)"], """\
 PICOCALC ONLY
-Returns the last standby mode on the RP2040 PicoMite as a string.
+Returns the last standby mode as a string.
 The result is "NONE" before the first standby, "LIGHT" for light standby
-or "SLEEP" if the processor entered sleep mode.
+or "SLEEP" for RP2040 sleep. The Pico 2 W uses "LIGHT".
 
 Use MM.INFO(WAKE) to check how the PicoCalc woke up."""),
     "MM.INFO(WAKE)": ("FUNCTION", ["MM.INFO(WAKE)"], """\
 PICOCALC ONLY
-Returns the last wake source on the RP2040 PicoMite as a string.
+Returns the last wake source as a string.
 The initial value is "NONE".
 
     GP9     Wake signal on GP9

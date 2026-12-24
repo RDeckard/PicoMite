@@ -3,11 +3,18 @@
 Firmware source for **MMBasic** running on the Raspberry Pi RP2040 and RP2350 —
 the PicoMite, WebMite, PicoMiteVGA and PicoMiteHDMI variants.
 
-The downloads below are upstream builds. For this fork's PicoCalc changes,
-[build from source](#building). On an RP2040, use the `PICO` variant.
-The `PICOCALC` target is for RP2350B boards with 16 MB of flash and PSRAM.
+For this fork's PicoCalc changes, [build from source](#building).
+Use `-DCOMPILE=PICO` on the RP2040. The `PICOCALC` target is for RP2350B
+boards with 16 MB of flash and PSRAM.
 
-## Releases
+**Pico 2 W (4 MB) with UF2 Loader v2.4.1** requires the 8 KiB loader and
+4088 KiB App partition. Build in Release mode with
+`-DCOMPILE=PICORP2350 -DPICOMITE_PICO2_W_UF2LOADER=ON`.
+Back up `A:` before upgrading. Copy `PicoMite.uf2` to `pico2-apps/` on the SD
+card, hold F1 at startup and select that file. Do not install this image
+through USB BOOTSEL.
+
+## Upstream releases
 
 Pre-built `.uf2` binaries for every supported variant are attached to each
 release — see **[Releases](https://github.com/UKTailwind/PicoMite/releases/latest)**.
@@ -43,7 +50,7 @@ toolchain and the Raspberry Pi Pico SDK.
   automatically at link time (see below); no edit to the SDK's `gpio.c` is
   required.
 - **arm-none-eabi GCC 13.3.1**
-- **TinyUSB master at e20482387 (patched)** — the USB-**host** driver fixes
+- **TinyUSB master at efab607b8 (patched)** — the USB-**host** driver fixes
   (fast USB flash-drive transfers, and reliable enumeration of several devices
   behind a hub) live in a patched TinyUSB tree kept in a **sibling directory**
   `../tinyusb-master` (next to this repo, not inside it) and selected by
@@ -57,7 +64,7 @@ toolchain and the Raspberry Pi Pico SDK.
   tinyusb-patches\setup-tinyusb.bat     # Windows
   ```
 
-  This fetches TinyUSB master at e20482387 into `../tinyusb-master` and applies
+  This fetches TinyUSB master at efab607b8 into `../tinyusb-master` and applies
   the patches in [`tinyusb-patches/`](tinyusb-patches). See
   [`tinyusb-patches/README.md`](tinyusb-patches/README.md) for what each patch
   does, and the [`docs/usb-host-hardening.html`](docs/usb-host-hardening.html)

@@ -2019,7 +2019,7 @@ Full details: PicoMiteBT.pdf
 CPU POWEROFF
 
 PICOCALC ONLY
-Shuts down the RP2040 PicoMite and discards unsaved work. Save your work
+Shuts down the PicoCalc and discards unsaved work. Save your work
 and close all files before using this command.
 
 Shutdown can take several seconds. To resume the same session later,
@@ -2062,7 +2062,7 @@ HDMI versions it can be changed at run time using the RESOLUTION command.
 CPU STANDBY
 
 PICOCALC ONLY
-Pauses the session on the RP2040 PicoMite. Tap ON/OFF to resume with
+Pauses your session. Tap ON/OFF to resume with
 unsaved edits intact.
 
 You can also tap ON/OFF to enter standby. A program resumes at the next
@@ -8927,7 +8927,7 @@ Described with the rest of its family:  HELP MM.INFO$(MODIFIED)
 MM.INFO(OPTION AUTOSLEEP)
 
 PICOCALC ONLY
-Returns the automatic standby delay on the RP2040 PicoMite in seconds,
+Returns the automatic standby delay in seconds,
 or 0 if disabled.
 
 ~MM.INFO(OPTION TIMEZONE)
@@ -9057,9 +9057,9 @@ MM.INFO(STACK FREE) to see how close it is.
 MM.INFO(STANDBY)
 
 PICOCALC ONLY
-Returns the last standby mode on the RP2040 PicoMite as a string.
+Returns the last standby mode as a string.
 The result is "NONE" before the first standby, "LIGHT" for light standby
-or "SLEEP" if the processor entered sleep mode.
+or "SLEEP" for RP2040 sleep. The Pico 2 W uses "LIGHT".
 
 Use MM.INFO(WAKE) to check how the PicoCalc woke up.
 
@@ -9221,7 +9221,7 @@ The version number of the firmware (MM.VER converts to this)
 MM.INFO(WAKE)
 
 PICOCALC ONLY
-Returns the last wake source on the RP2040 PicoMite as a string.
+Returns the last wake source as a string.
 The initial value is "NONE".
 
     GP9     Wake signal on GP9
@@ -10079,7 +10079,7 @@ OPTION AUTOSLEEP seconds
 OPTION AUTOSLEEP OFF
 
 PICOCALC ONLY
-Sets the idle time before standby on the RP2040 PicoMite (1 to 65535
+Sets the idle time before standby (1 to 65535
 seconds). The default is OFF.
 
 The timer runs at the prompt, in EDIT and in FM. It does not interrupt

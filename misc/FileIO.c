@@ -535,10 +535,41 @@ static void __not_in_flash_func(qspi_cmd_addr)(uint32_t csr, uint8_t cmd, uint32
     qspi_deselect();
 }
 
+#ifdef PICOMITE_PICO2_W_UF2LOADER
+// pelrun v2.4.1, Pico 2 W. The entire App fits in QMI window 0. Check the
+// mapping left by rom_chain_image before any direct-mode write. A standalone
+// boot, an unexpected partition or an invalid request must never write flash.
+#define APP_OFFSET (2u * FLASH_SECTOR_SIZE)
+#define APP_SIZE (PICO_FLASH_SIZE_BYTES - APP_OFFSET)
+_Static_assert(PICO_FLASH_SIZE_BYTES == 4u * 1024 * 1024, "Pico 2 W flash size");
+static void check_app_mapping(void)
+{
+    uint32_t window = qmi_hw->atrans[0];
+    uint32_t base = (window & QMI_ATRANS0_BASE_BITS) >> QMI_ATRANS0_BASE_LSB;
+    uint32_t size = (window & QMI_ATRANS0_SIZE_BITS) >> QMI_ATRANS0_SIZE_LSB;
+    if (base != APP_OFFSET / FLASH_SECTOR_SIZE || size < APP_SIZE / FLASH_SECTOR_SIZE ||
+        size > QMI_ATRANS0_SIZE_RESET)
+        panic("Pico 2 W: UF2 Loader mapping required");
+}
+
+static uint32_t app_storage_offset(uint32_t offset, size_t count, uint32_t alignment)
+{
+    check_app_mapping();
+    if (offset < FLASH_TARGET_OFFSET || offset > APP_SIZE || count > APP_SIZE - offset ||
+        ((offset | count) & (alignment - 1)))
+        panic("Pico 2 W: invalid flash range");
+    return APP_OFFSET + offset;
+}
+#else
+#define app_storage_offset(offset, count, alignment) (offset)
+#endif
+
 // The flash from flash_offs (a multiple of 4 KB) for count bytes (one too) erased
 static void __not_in_flash_func(qspi_range_erase)(uint32_t flash_offs, size_t count)
 {
-    uint32_t csr = qspi_csr(), offs = flash_offs, end = flash_offs + count;
+    // Align block erases on the chip. Cache invalidation still uses the XIP offset.
+    uint32_t offs = app_storage_offset(flash_offs, count, FLASH_SECTOR_SIZE);
+    uint32_t csr = qspi_csr(), end = offs + count;
     qspi_begin(csr);
     while (offs < end)
     {
@@ -556,14 +587,26 @@ static void __not_in_flash_func(qspi_range_erase)(uint32_t flash_offs, size_t co
 // to the SRAM first, while the flash and the PSRAM (data may be in either) can be read
 static void __not_in_flash_func(qspi_range_program)(uint32_t flash_offs, const uint8_t *data, size_t count)
 {
+#ifdef PICOMITE_PICO2_W_UF2LOADER
+    // SaveOptions passes a 896-byte record. Pad the last page with erased
+    // bytes, never bytes following Option in SRAM. Reject other short pages.
+    size_t payload = count;
+    if (flash_offs == FLASH_TARGET_OFFSET && count == sizeof(struct option_s))
+        count = (count + QSPI_PAGE - 1) & ~(QSPI_PAGE - 1);
+#endif
+    uint32_t offs = app_storage_offset(flash_offs, count, QSPI_PAGE);
     uint32_t csr = qspi_csr();
     for (uint32_t done = 0; done < count; done += QSPI_PAGE)
     {
         for (uint32_t k = 0; k < QSPI_PAGE; k++)
+#ifdef PICOMITE_PICO2_W_UF2LOADER
+            flash_page_buf[k] = done + k < payload ? data[done + k] : 0xff;
+#else
             flash_page_buf[k] = data[done + k];
+#endif
         qspi_begin(csr);
         qspi_wren(csr);
-        qspi_cmd_addr(csr, 0x02, flash_offs + done, flash_page_buf, QSPI_PAGE);
+        qspi_cmd_addr(csr, 0x02, offs + done, flash_page_buf, QSPI_PAGE);
         qspi_wait(csr);
         qspi_end(csr);
     }
@@ -671,7 +714,12 @@ void safe_flash_do_cmd(const uint8_t *txbuf, uint8_t *rxbuf, size_t count)
    reports 16 MB. */
 static bool flash_wraps_at(uint32_t size)
 {
+#ifdef PICOMITE_PICO2_W_UF2LOADER
+    // Probe the physical chip, including its wrap, without leaving the translated aperture.
+    const uint8_t *f = (const uint8_t *)XIP_NOCACHE_NOALLOC_NOTRANSLATE_BASE;
+#else
     const uint8_t *f = (const uint8_t *)XIP_NOCACHE_NOALLOC_BASE;
+#endif
     return memcmp(f, f + size, 64) == 0 &&
            memcmp(f + FLASH_TARGET_OFFSET, f + FLASH_TARGET_OFFSET + size, 64) == 0;
 }
@@ -706,7 +754,12 @@ uint32_t FlashSizeDetect(void)
 uint32_t FlashStorageSize(void)
 {
     uint32_t size = FlashSizeDetect();
-#if PICO_RP2040
+#ifdef PICOMITE_PICO2_W_UF2LOADER
+    check_app_mapping();
+    if (size != PICO_FLASH_SIZE_BYTES)
+        panic("Pico 2 W: unexpected flash capacity");
+    return APP_SIZE;
+#elif PICO_RP2040
     const volatile uint32_t *info = (const volatile uint32_t *)(XIP_BASE + 0x110u);
     if (size >= 2u * 1024 * 1024 && info[0] == 0xe98cc638u)
     {
@@ -8507,6 +8560,9 @@ void ResetOptions(bool startup)
     Option.heartbeatpin = 0;
 #else
     Option.heartbeatpin = 43;
+#ifdef PICOMITE_PICO2_W_UF2LOADER
+    Option.NoHeartbeat = 1; // GP25 is the CYW43 select line on the Pico 2 W.
+#endif
 #endif
 #ifdef rp2350
     if (!rp2350a)

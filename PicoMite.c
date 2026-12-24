@@ -290,6 +290,8 @@ uint8_t PSRAMpin;
 #define MES_SIGNON "\rPicoMiteMin MMBasic " CHIP " V" VERSION "\r\n"
 #elif defined(PICOMITEPICOCALC)
 #define MES_SIGNON "\rPicoMitePicoCalc MMBasic " CHIP " V" VERSION "\r\n"
+#elif defined(PICOMITE_PICO2_W_UF2LOADER)
+#define MES_SIGNON "\rPicoMite MMBasic " CHIP " V" VERSION "-rd2a1\r\n"
 #elif PICO_RP2040
 // Local PicoCalc revision. Keep VERSION unchanged for MM.VER and saved options.
 #define MES_SIGNON "\rPicoMite MMBasic " CHIP " V" VERSION "-rd1a6\r\n"
@@ -880,9 +882,12 @@ uint8_t PSRAMpin;
         }
     }
 
+    const char *PicoCalcLastStandby = "NONE";
+    enum { PC_POLL_MS = 200 }; // includes 2 ms for the register reply
+
+#if PICO_RP2040
     // RP2040 SLEEP, not DORMANT: the timer must still be able to rescue a
     // broken GP9 connection. Never change the clocks used when awake.
-    const char *PicoCalcLastStandby = "NONE";
     static volatile bool pcParkDisplay, pcDisplayParked;
 
     static void pcReleaseDisplay(void)
@@ -929,6 +934,8 @@ uint8_t PSRAMpin;
         return true;
     }
 
+#endif
+
     static int64_t pcRescue(alarm_id_t id, void *unused)
     {
         __sev();
@@ -940,6 +947,7 @@ uint8_t PSRAMpin;
     static bool pcWaitForRelease(void)
     {
         absolute_time_t deadline = make_timeout_time_ms(30000);
+#if PICO_RP2040
         alarm_id_t rescue = 0;
         uint32_t saved0 = 0, saved1 = 0, scr = 0;
         if (pcCanSleep() && !gpio_get(PC_WAKE_GP) && pcParkDisplayCore())
@@ -979,12 +987,25 @@ uint8_t PSRAMpin;
                 pcReleaseDisplay();
             }
         }
+#else
+        // Pico 2 W: keep the BASIC tick, core 1 and the RP2350 clock tree
+        // intact. A full alarm pool falls back to a bounded I2C status poll.
+        alarm_id_t rescue = add_alarm_at(deadline, pcRescue, NULL, false);
+        if (rescue <= 0)
+        {
+            sleep_ms(PC_POLL_MS - 2);
+            return true;
+        }
+#endif
         while (!gpio_get(PC_WAKE_GP) && !time_reached(deadline))
         {
+#if PICO_RP2040
             if (rescue > 0)
                 PicoCalcLastStandby = "SLEEP";
+#endif
             __wfe();
         }
+#if PICO_RP2040
         if (rescue > 0)
         {
             scb_hw->scr = scr;
@@ -1004,6 +1025,9 @@ uint8_t PSRAMpin;
                 return false;
             }
         }
+#else
+        cancel_alarm(rescue);
+#endif
         return true;
     }
 
@@ -1015,9 +1039,6 @@ uint8_t PSRAMpin;
         return false;
     }
 
-    // Allow for the 2 ms register turnaround in pcRegister().
-    enum { PC_POLL_MS = 200 };
-
     static bool pcSouthbridgeStandby(void)
     {
         bool pin = pcWakePinFree(), irq = false, bank = false;
@@ -1028,6 +1049,10 @@ uint8_t PSRAMpin;
             pad = pads_bank0_hw->io[PC_WAKE_GP];
             gpio_set_input_enabled(PC_WAKE_GP, true);
             gpio_pull_up(PC_WAKE_GP);
+#if PICO_RP2350
+            // An unclaimed RP2350 pad can still be isolated after reset.
+            hw_clear_bits(&pads_bank0_hw->io[PC_WAKE_GP], PADS_BANK0_GPIO0_ISO_BITS);
+#endif
             busy_wait_us(50);
             // Check high -> low -> high, then check low again after ARM.
             // No WFE and no GP9 interrupt before the electrical test passes.
@@ -1090,8 +1115,13 @@ uint8_t PSRAMpin;
         }
         bool ack = pcEndStandby();
         if (pin)
-            hw_write_masked(&pads_bank0_hw->io[PC_WAKE_GP], pad,
-                            PADS_BANK0_GPIO0_IE_BITS | PADS_BANK0_GPIO0_PUE_BITS | PADS_BANK0_GPIO0_PDE_BITS);
+        {
+            uint32_t mask = PADS_BANK0_GPIO0_IE_BITS | PADS_BANK0_GPIO0_PUE_BITS | PADS_BANK0_GPIO0_PDE_BITS;
+#if PICO_RP2350
+            mask |= PADS_BANK0_GPIO0_ISO_BITS;
+#endif
+            hw_write_masked(&pads_bank0_hw->io[PC_WAKE_GP], pad, mask);
+        }
         bool ok = state == PC_WAKE && ack;
         PicoCalcLastWake = !ok ? "ERROR" : irq && !recovered ? "GP9" : "I2C";
         return ok;
@@ -3762,7 +3792,7 @@ void __not_in_flash_func(UpdateCore)()
 {
     while (true)
     {
-#if PICOCALC_POWER
+#if PICOCALC_POWER && PICO_RP2040
         // Acknowledge only between commands, never inside a panel transfer.
         if (pcParkDisplay)
         {
