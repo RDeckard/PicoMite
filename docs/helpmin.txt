@@ -6037,7 +6037,8 @@ default is OFF.
 OPTION BACKLIGHT KBD n
 OPTION BACKLIGHT LCD n
 
-PICOCALC ONLY Sets the keyboard backlight level 0-100%
+PICOCALC ONLY Set the keyboard or LCD with n from 0 to 255. At startup the
+keyboard is off and the LCD uses the last visible level saved by PicoMite.
 
 ~OPTION BASE
 OPTION BASE 0  |  1

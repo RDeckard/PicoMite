@@ -291,10 +291,10 @@ uint8_t PSRAMpin;
 #elif defined(PICOMITEPICOCALC)
 #define MES_SIGNON "\rPicoMitePicoCalc MMBasic " CHIP " V" VERSION "\r\n"
 #elif defined(PICOMITE_PICO2_W_UF2LOADER)
-#define MES_SIGNON "\rPicoMite MMBasic " CHIP " V" VERSION "-rd2a3\r\n"
+#define MES_SIGNON "\rPicoMite MMBasic " CHIP " V" VERSION "-rd2b2\r\n"
 #elif PICO_RP2040
 // Local PicoCalc revision. Keep VERSION unchanged for MM.VER and saved options.
-#define MES_SIGNON "\rPicoMite MMBasic " CHIP " V" VERSION "-rd1a8\r\n"
+#define MES_SIGNON "\rPicoMite MMBasic " CHIP " V" VERSION "-rd1b2\r\n"
 #else
 #define MES_SIGNON "\rPicoMite MMBasic " CHIP " V" VERSION "\r\n"
 #endif
@@ -350,7 +350,9 @@ uint8_t PSRAMpin;
     volatile unsigned int ScrewUpTimer = 0;
 #if PICOCALC
     volatile unsigned int LcdBlCheck = 4750; // *EB* Lcd Backlight Check (staggered)
-    volatile unsigned int KbdBlCheck = 5250; // *EB* Kbd Backlight Check (staggered)
+#if !PICOCALC_POWER
+    volatile unsigned int KbdBlCheck = 5250;
+#endif
 #endif
 
     // volatile int second = 0;                                            // date/time counters
@@ -790,6 +792,13 @@ uint8_t PSRAMpin;
     bool PicoCalcPowerPending;
     static uint8_t pcLcd, pcKbd;
     static bool pcRestore;
+    extern int TextChanged;
+    extern void editDisplayMsg(unsigned char *msg);
+    volatile unsigned int PicoCalcShutdownCheck = 500;
+    static bool pcJoined;
+    static uint64_t pcRenewed;
+    enum { PC_SHUT = 0x14, PC_SHUT_WRITE = 0x94, PC_JOIN = 0x61, PC_CONFIRM, PC_REFUSE, PC_DISARM };
+    enum { PC_AVAILABLE = 0xd8, PC_JOINED, PC_REQUEST, PC_CUT };
 
     static bool pcReady(void)
     {
@@ -833,14 +842,319 @@ uint8_t PSRAMpin;
         pcRestore = lcd != pcLcd || kbd != pcKbd;
     }
 
-    static void pcStartupLights(void)
+    // A black panel is temporary. Keep the last visible setting in the
+    // existing options record. A failed verification must remain retryable.
+    static uint8_t pcSample;
+    static bool pcRememberLcd(int lcd)
     {
-        // The STM32 has its own reset state. Reapply both stored levels,
-        // including a zero keyboard on warm restarts. On failure the usual
-        // recovery path retries before syncing the registers to flash.
-        pcLcd = pcVisibleLcd(Option.BACKLIGHT_LCD);
-        pcKbd = Option.BACKLIGHT_KBD & 0xe0;
-        pcRestoreLights();
+        static bool verify;
+        pcSample = 0;
+        if (lcd < 0 || (lcd & 15)) return false;
+        if (lcd && lcd != Option.BACKLIGHT_LCD)
+        {
+            Option.BACKLIGHT_LCD = lcd;
+            Option.BACKLIGHT_KBD = 0;
+            verify = true;
+        }
+        if (verify)
+        {
+            SaveOptions();
+            verify = memcmp(&Option, flash_option_contents, sizeof(Option)) != 0;
+        }
+        return !verify;
+    }
+
+    // OPTION BACKLIGHT uses the level actually accepted by the BIOS.
+    // The keyboard belongs to this session only, including across standby.
+    bool PicoCalcBacklight(bool keyboard, uint8_t value)
+    {
+        if (pcRestore || pcAsleep) return false;
+        if (keyboard) return pcRegister(0x8a, value) == (value & 0xe0);
+        int lcd = pcRegister(0x85, value);
+        if (!value) return lcd == 0 || lcd == 16;
+        return lcd == pcVisibleLcd(value) && pcRememberLcd(lcd);
+    }
+
+    static void __attribute__((noinline)) pcPollLights(void)
+    {
+        if (pcRestore)
+        {
+            pcRestoreLights();
+            return;
+        }
+        // Two matching samples avoid writing while a shortcut is changing
+        // brightness. Standby and shutdown also take an immediate snapshot.
+        int lcd = pcRegister(5, 0);
+        if (lcd <= 0 || (lcd & 15)) pcSample = 0;
+        else if (pcSample == lcd) pcRememberLcd(lcd);
+        else pcSample = lcd;
+    }
+
+    static bool pcDark, pcDraftFailed;
+    static int pcObserved;
+    static uint64_t pcLastOnline;
+    static char pcPowering[] = "Powering off...";
+
+    static void pcLight(void)
+    {
+        if (pcDark)
+        {
+            spi_write_command(0x29);
+            pcDark = false;
+        }
+        pcLcd = pcVisibleLcd(pcLcd ? pcLcd : Option.BACKLIGHT_LCD);
+        for (int tries = 0; tries < 3; tries++)
+        {
+            pcRestoreLights();
+            if (!pcRestore) break;
+            sleep_ms(20);
+        }
+    }
+
+    /* A standby request may have turned the panel off already. Do not
+       repower it or persist the temporary PWM values on a successful cut. */
+    static char *pcPrepareOff(void)
+    {
+        pcDraftFailed = false;
+        for (int i = 1; i <= MAXOPENFILES; ++i)
+            if (FileTable[i].com > MAXCOMPORTS)
+                return "Close files first";
+        if (!PicoCalcDraftSave())
+        {
+            pcDraftFailed = true;
+            return "Draft not saved on A:";
+        }
+        if (pcRestore)
+            return "Power off unavailable";
+        int lcd = pcDark ? pcLcd : pcRegister(5, 0);
+        if (lcd < 0 || (lcd & 15))
+            return "Power off unavailable";
+        return pcRememberLcd(lcd) ? NULL : "Save failed";
+    }
+
+    /* Raw FIFO and local drawing while the console scanner is paused. */
+    static bool __attribute__((noinline)) pcNotice(char *message, bool choose)
+    {
+        if (!DrawRectangle || !DrawBitmap || HRes != 320 || VRes != 320 ||
+            pcDark || pcRestore || !Option.DISPLAY_CONSOLE)
+            return false;
+        int x = CurrentX, y = CurrentY;
+        const int font = 0x62, bg = 0x081824, edge = 0x70e2ff, amber = 0xffc040;
+        int w = choose ? 152 : (int)strlen(message) * 6 + 16;
+        int h = choose ? 64 : 22;
+        if (w > 158) w = 158;
+        DrawRectangle(160-w, 160-h, 159+w, 159+h, edge);
+        DrawRectangle(162-w, 162-h, 157+w, 157+h, bg);
+        GUIPrintString(160, choose ? 118 : 160, font, JUSTIFY_CENTER, JUSTIFY_MIDDLE,
+                       0, choose ? amber : WHITE, bg, message);
+        if (choose)
+        {
+            GUIPrintString(160, 146, font, 1, 1, 0, WHITE, bg, "Esc  Return to work");
+            GUIPrintString(160, 174, font, 1, 1, 0, WHITE, bg, "Then F1 to save");
+            GUIPrintString(160, 202, font, 1, 1, 0, amber, bg, "X  Turn off, lose edits");
+        }
+        CurrentX = x;
+        CurrentY = y;
+        return true;
+    }
+
+    static int pcAnswerOff(bool ready)
+    {
+        /* A lost reply can mean the cut is already committed. Only retry
+           a command after observing a still pending request. */
+        int state = -1;
+        for (int i = 0; i < 3; i++)
+        {
+            state = pcRegister(PC_SHUT_WRITE, ready ? PC_CONFIRM : PC_REFUSE);
+            if (state == PC_CUT || (!ready && state == PC_JOINED)) break;
+            state = pcRegister(PC_SHUT, 0);
+            if (state != PC_REQUEST) break;
+        }
+        return state;
+    }
+
+    // Reading the signature is mandatory before any write, even on renewal.
+    // Never acknowledge a shutdown inherited across a Pico-only reset.
+    static bool pcRequestOff(bool wake)
+    {
+        int state = pcRegister(PC_SHUT, 0);
+        if (!pcJoined && state >= PC_AVAILABLE && state <= PC_REQUEST)
+        {
+            state = pcRegister(PC_SHUT_WRITE, PC_DISARM);
+            if (state != PC_AVAILABLE) return false;
+        }
+        uint64_t now = time_us_64();
+        if (state == PC_AVAILABLE ||
+            (state == PC_JOINED && (wake || now - pcRenewed >= 2000000)))
+        {
+            if (state == PC_AVAILABLE) pcJoined = false;
+            state = pcRegister(PC_SHUT_WRITE, PC_JOIN);
+            if (state == PC_JOINED)
+            {
+                pcJoined = true;
+                pcRenewed = now;
+            }
+        }
+        if (state == PC_JOINED) pcLastOnline = now;
+        pcObserved = state;
+        return pcJoined && (state == PC_REQUEST || state == PC_CUT);
+    }
+
+    static void pcSoftCut(bool alert)
+    {
+        uint8_t tx[2] = {0x8e, 2};
+        /* Never duplicate the command, even when a write times out. */
+        if (i2c_write_timeout_us(i2c1, 0x1f, tx, 2, false, 10000) == 2 || alert)
+            sleep_ms(7000);
+    }
+
+    static bool pcDiscard(void)
+    {
+        extern int PS2KeyDown[7];
+        // The BIOS repeats printable keys as fresh presses (state 1),
+        // starting after 300 ms. Drain first, then require 400 ms of quiet.
+        // Esc stays available as soon as the backlog has drained.
+        bool tapped = false, held = false, empty = false, armed = false;
+        uint64_t quiet = 0, pressed = 0;
+        for (int i = 0; i < 6; ++i)
+            held |= PS2KeyDown[i] == 'X' || PS2KeyDown[i] == 'x' || PS2KeyDown[i] == CTRLKEY('X');
+        int failures = 0;
+        uint64_t next = 0;
+        ConsoleRxBufTail = ConsoleRxBufHead;
+        for (;;)
+        {
+            uint64_t now = time_us_64();
+            if (now >= next)
+            {
+                next = now + 300000;
+                if (pcRequestOff(false))
+                {
+                    if (pcObserved != PC_REQUEST || pcAnswerOff(false) != PC_JOINED)
+                        break;
+                    tapped = armed = empty = false;
+                }
+                else if (pcObserved != PC_JOINED)
+                    break;
+            }
+            int key = pcRegister(9, 0);
+            if (key < 0)
+            {
+                tapped = armed = empty = false;
+                if (++failures == 3) break;
+                continue;
+            }
+            failures = 0;
+            if (key == 0)
+            {
+                if (!empty) quiet = now;
+                empty = true;
+                if (now - quiet >= 400000) armed = true;
+                sleep_ms(8);
+                continue;
+            }
+            if (empty && key == 0xb101) return false;
+            quiet = now;
+            bool fresh = armed;
+            armed = false;
+            int code = key >> 8, state = key & 255;
+            if (code != 'x' && code != 'X') { tapped = false; continue; }
+            if (state == 3)
+            {
+                if (tapped && now - pressed <= 300000 && pcRegister(PC_SHUT, 0) == PC_JOINED)
+                    return true;
+                held = tapped = false;
+            }
+            else
+            {
+                tapped = fresh && !held && state == 1;
+                pressed = now;
+                held = true;
+            }
+        }
+        pcNotice("Check power and save.", false);
+        sleep_ms(2200);
+        return false;
+    }
+
+    static bool __attribute__((noinline)) pcCheckShutdown(bool wake)
+    {
+        PicoCalcShutdownCheck = 500;
+        if (!pcRequestOff(wake))
+        {
+            if (!pcJoined) PicoCalcShutdownCheck = 2000;
+            return false;
+        }
+        PicoCalcPowerPending = false;
+        bool sleeping = pcAsleep;
+        pcAsleep = true;
+        char *why = NULL;
+        int state = pcObserved;
+        if (state == PC_REQUEST)
+        {
+            if (!pcDark) pcNotice(pcPowering, false);
+            uint64_t shown = time_us_64();
+            why = pcPrepareOff();
+            uint64_t now = time_us_64();
+            if (!why && !pcDark && now - shown < 500000 && now - pcLastOnline < 3500000)
+                sleep_ms(500 - (now - shown) / 1000);
+            state = pcAnswerOff(!why);
+        }
+        if (!why || state != PC_JOINED)
+        {
+            /* Storage stays idle during the BIOS fallback window. */
+            sleep_ms(5000);
+            why = "Power off not confirmed";
+            pcDraftFailed = false;
+        }
+        if (pcDark) pcLight();
+        if (PicoCalcInEditor())
+        {
+            bool choose = pcDraftFailed && state == PC_JOINED && !pcRestore && pcRegister(5, 0) > 0;
+            bool visible = pcNotice(why, choose);
+            if (visible)
+            {
+                if (choose)
+                {
+                    if (pcDiscard())
+                    {
+                        pcNotice(pcPowering, false);
+                        pcSoftCut(true);
+                        pcNotice("Still powered on", false);
+                        sleep_ms(2200);
+                    }
+                }
+                else sleep_ms(2200);
+            }
+            PicoCalcClearKeys();
+            ConsoleRxBufTail = ConsoleRxBufHead;
+            PicoCalcRedraw();
+            if (!visible) editDisplayMsg((unsigned char *)why);
+        }
+        else
+        {
+            pcNotice(why, false);
+            MMPrintString(why);
+            MMPrintString("\r\n");
+        }
+        PicoCalcShutdownCheck = 500;
+        PicoCalcPowerPending = false;
+        PicoCalcActivity();
+        pcAsleep = sleeping;
+        __dmb();
+        __sev();
+        return true;
+    }
+
+    static void __attribute__((noinline)) pcStartupLights(void)
+    {
+        // The BIOS may still be running after a Pico-only reset. Explicitly
+        // turn off the keyboard even if an older OS saved a nonzero level.
+        // Discard the legacy field in RAM without erasing flash at boot.
+        Option.BACKLIGHT_LCD = pcLcd = pcVisibleLcd(Option.BACKLIGHT_LCD);
+        Option.BACKLIGHT_KBD = pcKbd = 0;
+        pcLight();
+        if (Option.DISPLAY_TYPE == ST7365P)
+            pcCheckShutdown(true); // Each Pico boot negotiates its own session.
     }
 
     void PicoCalcActivity(void)
@@ -946,7 +1260,8 @@ uint8_t PSRAMpin;
     // Spurious events do not move the deadline or cause a keyboard read.
     static bool pcWaitForRelease(void)
     {
-        absolute_time_t deadline = make_timeout_time_ms(30000);
+        // A broken wake wire must still leave time to refuse or confirm RD4.
+        absolute_time_t deadline = make_timeout_time_ms(pcJoined ? 1000 : 30000);
 #if PICO_RP2040
         alarm_id_t rescue = 0;
         uint32_t saved0 = 0, saved1 = 0, scr = 0;
@@ -1132,12 +1447,19 @@ uint8_t PSRAMpin;
         PicoCalcPowerPending = false;
         if (!pcReady() || pcRestore)
             return false;
+        if (pcJoined && pcCheckShutdown(false)) return true;
+        if (pcJoined && pcObserved != PC_JOINED) return false;
+        if (!PicoCalcDraftSave() && PicoCalcInEditor())
+            editDisplayMsg((unsigned char *)" Draft failed on A:  F1 to save ");
         int lcd = pcRegister(5, 0);
         int kbd = pcRegister(10, 0);
-        if (lcd < 0 || kbd < 0)
+        if (lcd < 0 || (lcd & 15) || kbd < 0 || (kbd & 31))
             return false;
         pcLcd = lcd;
         pcKbd = kbd;
+        pcRememberLcd(lcd); // on failure still keep the live session in RAM
+        if (pcJoined && pcCheckShutdown(false)) return true;
+        if (pcJoined && pcObserved != PC_JOINED) return false;
         PicoCalcLastStandby = "LIGHT";
         pcAsleep = true;
         if (ExtCurrentConfig[PinDef[HEARTBEATpin].pin] == EXT_HEARTBEAT)
@@ -1149,7 +1471,9 @@ uint8_t PSRAMpin;
         if (ok)
         {
             spi_write_command(0x28);
-            if (pcRegister(PC_WAKE_REG, 0) == PC_READY)
+            pcDark = true;
+            if (pcJoined && pcRequestOff(false)) ok = true;
+            else if (pcRegister(PC_WAKE_REG, 0) == PC_READY)
                 ok = pcSouthbridgeStandby();
             else
             {
@@ -1176,6 +1500,8 @@ uint8_t PSRAMpin;
                     if (time_us_64() - checked >= 1000000)
                     {
                         checked = time_us_64();
+                        if (pcJoined && pcRequestOff(false))
+                            break; // Restore the real light levels before saving.
                         int l = pcRegister(5, 0), k = pcRegister(10, 0);
                         if (l < 0 || k < 0 ||
                             (l != dim && pcRegister(0x85, 0) != dim) ||
@@ -1194,30 +1520,33 @@ uint8_t PSRAMpin;
                     }
                 }
             }
-            spi_write_command(0x29);
-            pcLcd = pcVisibleLcd(pcLcd);
         }
-        // Even a short or missing reply can mean the write took effect.
-        for (int tries = 0; tries < 3; tries++)
-        {
-            pcRestoreLights();
-            if (!pcRestore)
-                break;
-            sleep_ms(20);
-        }
+        /* Finish the wake protocol before restoring the two lights. */
+        /* Even a missing dim reply can mean it took effect. A partial
+           standby must not supply PWM values to the option writer. */
+        bool partial = !pcDark;
+        if (partial) pcLight();
+        bool handled = pcJoined && pcCheckShutdown(true);
+        if (!handled && !partial) pcLight();
         PicoCalcClearKeys();
         pcAsleep = false;
         __dmb();
         __sev(); // release the display worker, including a racing WFE
         PicoCalcActivity();
-        return ok && !pcRestore;
+        return handled || (ok && !pcRestore);
     }
 
     // Only the foreground may stop, after keyboard polling has returned.
     void PicoCalcService(void)
     {
-        if (PicoCalcPowerPending && pcReady())
-            pcStandby();
+        if ((PicoCalcPowerPending || !PicoCalcShutdownCheck) && !pcAsleep &&
+            !__get_current_exception() && !PicoCalcEditorBusy && pcReady())
+        {
+            if (!PicoCalcShutdownCheck && pcCheckShutdown(false))
+                return;
+            if (PicoCalcPowerPending)
+                pcStandby();
+        }
     }
 
     // Only explicit user-interface waits call this. BASIC's INPUT, PAUSE and
@@ -1225,6 +1554,7 @@ uint8_t PSRAMpin;
     int PicoCalcUiInkey(void)
     {
         int c = MMInkey();
+        PicoCalcDraftTick(c);
         if (Option.AutoSleep && Option.KeyboardConfig == CONFIG_PICOCALC)
         {
             uint64_t now = time_us_64();
@@ -1272,34 +1602,20 @@ uint8_t PSRAMpin;
 
     void PicoCalcPowerOff(void)
     {
-        if (!pcReady() || pcRestore)
+        if (!pcReady())
             error("Power off unavailable");
-        for (int i = 1; i <= MAXOPENFILES; ++i)
-            if (FileTable[i].com > MAXCOMPORTS)
-                error("Close files first");
-        // Capture a last Alt adjustment even if the periodic sync has
-        // not run yet. Finish the flash write before requesting power off.
-        int lcd = pcRegister(5, 0), kbd = pcRegister(10, 0);
-        if (lcd < 0 || kbd < 0)
-            error("Power off unavailable");
-        if (lcd != Option.BACKLIGHT_LCD || kbd != Option.BACKLIGHT_KBD)
-        {
-            Option.BACKLIGHT_LCD = lcd;
-            Option.BACKLIGHT_KBD = kbd;
-            SaveOptions();
-        }
-        // Send once. Stock 1.7 enforces at least six seconds even for
-        // shorter requests, so allow seven before reporting a timeout.
-        uint8_t tx[2] = {0x8e, 2};
+        if (pcJoined && pcCheckShutdown(false)) return;
+        char *why = pcPrepareOff();
+        if (why) error(why);
+        if (pcJoined && pcCheckShutdown(false)) return;
+        if (pcJoined && pcObserved != PC_JOINED) error("Power off unavailable");
         MMPrintString("Powering off...\r\n");
-        if (i2c_write_timeout_us(i2c1, 0x1f, tx, 2, false, 10000) == 2)
-        {
-            pcAsleep = true; // do not let the BASIC watchdog reset into autorun
-            sleep_ms(7000);
-            pcAsleep = false;
-            __dmb();
-            __sev();
-        }
+        pcNotice(pcPowering, false);
+        pcAsleep = true;
+        pcSoftCut(false);
+        pcAsleep = false;
+        __dmb();
+        __sev();
         error("Power off not confirmed");
     }
 #else
@@ -1774,20 +2090,18 @@ uint8_t PSRAMpin;
 #endif
 #if PICOCALC // *EB*
         //@@ Improved keyboard handling                          // *EB*
-        if (Option.KeyboardConfig == CONFIG_PICOCALC && KeyCheck == 0 && !SystemI2CBusHeld()) // *EB*
+        if (!pcAsleep && Option.KeyboardConfig == CONFIG_PICOCALC && KeyCheck == 0 && !SystemI2CBusHeld()) // *EB*
         {                                                                                     // *EB*
             int next = PicoCalcKeyboardPoll(); // (io/I2C.c: it never waits; 0 when this pass is over)
             KeyCheck = next ? next : KEYCHECKTIME;
         } // *EB*
 #if PICOCALC_POWER
-        // Never save standby PWM values. Retry a failed restore on the
-        // normal backlight timer instead of hammering an unresponsive bus.
-        if (pcRestore && LcdBlCheck == 0 && pcReady())
+        if (!pcAsleep && LcdBlCheck == 0 && pcReady())
         {
-            pcRestoreLights();
+            pcPollLights();
             LcdBlCheck = LCDBLCHECKTIME;
         }
-#endif
+#else
         //@@ LCD backlight sync                                  // *EB*
         if (!pcRestore && Option.KeyboardConfig == CONFIG_PICOCALC && LcdBlCheck == 0 && !SystemI2CBusHeld()) // *EB*
         {                                                                                       // *EB*
@@ -1800,6 +2114,7 @@ uint8_t PSRAMpin;
             CheckKbdBacklight();                                                                // *EB*
             KbdBlCheck = KBDBLCHECKTIME;                                                        // *EB*
         } // *EB*
+#endif
 #endif
 
         // === Wii Classic Controller ===
@@ -3113,8 +3428,12 @@ int __not_in_flash_func(MMInkey)(void)
         DECREMENT_IF_ACTIVE(Timer1);
         DECREMENT_IF_ACTIVE(KeyCheck);
 #if PICOCALC                             // *EB*
-        DECREMENT_IF_ACTIVE(LcdBlCheck); // *EB*
-        DECREMENT_IF_ACTIVE(KbdBlCheck); // *EB*
+#if PICOCALC_POWER
+        DECREMENT_IF_ACTIVE(PicoCalcShutdownCheck);
+#else
+        DECREMENT_IF_ACTIVE(KbdBlCheck);
+#endif
+        DECREMENT_IF_ACTIVE(LcdBlCheck);
 #endif                                   // *EB*
 
         if (diskchecktimer && (Option.SD_CS || Option.CombinedCS))
@@ -5145,16 +5464,14 @@ uint32_t testPSRAM(void)
 #endif
 #if PICOCALC
 #if PICOCALC_POWER
-        if (Option.KeyboardConfig == CONFIG_PICOCALC && Option.DISPLAY_TYPE == ST7365P)
+        if (Option.KeyboardConfig == CONFIG_PICOCALC)
             pcStartupLights();
-        else
+#else
+        if (Option.BACKLIGHT_LCD)
+            set_lcd_backlight(Option.BACKLIGHT_LCD);
+        if (Option.BACKLIGHT_KBD)
+            set_kbd_backlight(Option.BACKLIGHT_KBD);
 #endif
-        {
-            if (Option.BACKLIGHT_LCD)
-                set_lcd_backlight(Option.BACKLIGHT_LCD);
-            if (Option.BACKLIGHT_KBD)
-                set_kbd_backlight(Option.BACKLIGHT_KBD);
-        }
 #endif
         ErrorInPrompt = false;
         exception_set_exclusive_handler(HARDFAULT_EXCEPTION, sigbus);
@@ -5444,6 +5761,9 @@ uint32_t testPSRAM(void)
     start_i2s(QVGA_PIO_NUM, 1);
 #endif
 #endif
+#if PICOCALC_POWER
+        static bool pcResumePending, pcSafePrompt;
+#endif
         if (setjmp(mark) != 0)
         {
 #ifdef USE_THREADS
@@ -5451,6 +5771,9 @@ uint32_t testPSRAM(void)
             ThreadsStopped();   // where each thread was, then they end: this is the main stack now (Thread.c)
             int hadthreads = ThreadsEnd();
             ThreadsStoppedShow();
+#endif
+#if PICOCALC_POWER
+            PicoCalcEditorReset(); // leave the last valid draft on A: after an abort
 #endif
             // we got here via a long jump which means an error or CTRL-C or the program wants to exit to the command prompt
             ConsoleRedirect = 0; // LIST ALL #n etc cut short: the prompt is the console's (SerialPutchar's Ctrl-C jumps here directly)
@@ -5635,6 +5958,14 @@ uint32_t testPSRAM(void)
                 SaveOptions();
                 MMPrintString("Library was corrupt and has been discarded\r\n");
             }
+#if PICOCALC_POWER
+            if (PicoCalcDraftPending())
+            {
+                pcResumePending = pcSafePrompt = true;
+                ProgMemory = (unsigned char *)flash_progmemory;
+                goto pcPrompt; /* bypass MM.STARTUP and AUTORUN, never the PIN */
+            }
+#endif
             if (PrepareProgram(true))
             {
                 // Error in program - print message but continue to prompt
@@ -5681,6 +6012,9 @@ uint32_t testPSRAM(void)
                 }
             }
         }
+#if PICOCALC_POWER
+    pcPrompt:
+#endif
         while (1)
         {
 #ifdef MMBASIC_FM
@@ -5781,13 +6115,25 @@ uint32_t testPSRAM(void)
                     }
                 }
             }
+#if PICOCALC_POWER
+            if (pcResumePending)
+            {
+                pcResumePending = false;
+                PicoCalcResume();
+                continue;
+            }
+#endif
             if (_excep_code != POSSIBLE_WATCHDOG)
                 _excep_code = 0;
 #ifndef PICOMITEMIN
             PrintScreenOn = PrintScreenPending = false; // OPTION PRINTSCREEN ends with the program
 #endif
             PrepareProgram(false); // Don't abort on error - just silently skip bad definitions
-            if (ProgramValid && !ErrorInPrompt && FindSubFun((unsigned char *)"MM.PROMPT", 0) >= 0)
+            if (
+#if PICOCALC_POWER
+                !pcSafePrompt &&
+#endif
+                ProgramValid && !ErrorInPrompt && FindSubFun((unsigned char *)"MM.PROMPT", 0) >= 0)
             {
                 ErrorInPrompt = true;
                 ExecuteProgram((unsigned char *)"MM.PROMPT\0");
@@ -5800,6 +6146,9 @@ uint32_t testPSRAM(void)
             }
             ErrorInPrompt = false;
             EditInputLine();
+#if PICOCALC_POWER
+            pcSafePrompt = false;
+#endif
             // InsertLastcmd(inpbuf);                                  // save in case we want to edit it later
             if (!*inpbuf)
                 continue; // ignore an empty line

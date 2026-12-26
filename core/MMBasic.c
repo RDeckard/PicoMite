@@ -2888,7 +2888,7 @@ void __not_in_flash_func(ExecuteProgram)(unsigned char *p)
                 {
                     CheckAbort();
 #if PICOCALC_POWER
-                    if (PicoCalcPowerPending)
+                    if (PicoCalcPowerPending || !PicoCalcShutdownCheck)
                         PicoCalcService();
 #endif
                     check_interrupt(); // check for an MMBasic interrupt or touch event and handle it

@@ -1069,6 +1069,21 @@ PICOCALC ONLY
 Shuts down the PicoCalc and discards unsaved work. Save your work
 and close all files before using this command.
 
+With BIOS RD4, hold ON/OFF until Powering off... appears, then release.
+In standby, a successful shutdown leaves the display dark. An older
+controller can cut power immediately.
+
+The editor keeps a separate draft on A: after two idle seconds, before
+standby and on a shutdown request. At the next boot it reopens the text
+and cursor without running BASIC. F1 saves. If the original changed,
+enter a new absolute name such as A:/COPY.BAS. Esc then Y and Enter
+discards the draft. The running program and its variables are not saved.
+
+If saving fails, press Esc to return to work, then F1 to save. Only when
+offered in the warning, release all keys, wait half a second, then tap
+and release X to turn off and lose unsaved edits. Enter and F5 never
+confirm this choice. In the editor F5 still copies or pastes.
+
 Shutdown can take several seconds. To resume the same session later,
 use CPU STANDBY."""),
     "CPU STANDBY": ("COMMAND", ["CPU STANDBY"], """\
@@ -1081,6 +1096,19 @@ statement.
 
 Standby still uses battery power. Save your work before a long break.
 Use OPTION AUTOSLEEP for automatic standby."""),
+    "OPTION BACKLIGHT KBD": ("OPTION", ["OPTION BACKLIGHT KBD n", "OPTION BACKLIGHT LCD n"], """\
+PICOCALC ONLY
+Set the keyboard or LCD with n from 0 to 255.
+At startup the keyboard is off and the LCD uses the last visible
+level saved by PicoMite.
+
+The keyboard uses steps of 32 up to 224. Alt+Space changes it for this
+session. Standby and wake retain this setting.
+
+The LCD uses steps of 16 up to 240. Alt+comma dims it and Alt+period
+brightens it. A stable level is saved automatically, also before standby
+and shutdown. Zero blanks the screen on supported controllers. Wake
+restores the last saved visible level, with a minimum of 16."""),
     "OPTION AUTOSLEEP": ("OPTION", ["OPTION AUTOSLEEP seconds", "OPTION AUTOSLEEP OFF"], """\
 PICOCALC ONLY
 Sets the idle time before standby (1 to 65535
@@ -1118,8 +1146,10 @@ Use MM.INFO(STANDBY) to check the standby mode."""),
 
 def add_handwritten(by_name):
     for name, (section, syntax, body) in HANDWRITTEN.items():
-        if name.upper() in by_name:
-            continue                  # a manual documents it now - prefer that
+        # The generic manual gives only a percentage for the keyboard.
+        # The PicoCalc BIOS implements two byte registers and different steps.
+        if name.upper() in by_name and name != "OPTION BACKLIGHT KBD":
+            continue
         t = Topic(name, section)
         t.add(syntax, body.split("\n"))
         t.always = name == "BASE$"  # keep the original long entry in the tiny build

@@ -42,8 +42,8 @@
 #include <stdio.h>
 #include <string.h>
 #include <ctype.h>
-#ifdef _UNICODE
 #include <stdlib.h>
+#ifdef _UNICODE
 #include <locale.h>
 #endif
 
@@ -339,48 +339,49 @@ re_t re_compile_to(const char *pattern, unsigned char *re_data, unsigned *size)
         re_compiled->type = CHAR;
         re_compiled->u.ch = c;
       }
-      else if (2 != sscanf(&pattern[i], "{%hd,%hd}", &n, &m))
-      {
-        int o = 0;
-        /* sscanf() returns 1 for "{n}" as well: %hd converts n and the scan
-           then stops where ',' fails to match, which still counts as one
-           assignment. Without checking how much was consumed (%n, which is
-           only stored when the scan reaches it) "{n}" compiles as TIMES_N and
-           matches n OR MORE - eg INSTR(1,"AABBAAAABAAAAAAA","[A]{3}",l) set
-           l=4. o must cover the whole quantifier, "{" .. "}" inclusive. */
-        if (!(1 == sscanf(&pattern[i], "{%hd,}%n", &n, &o) && o == (int)(p - &pattern[i]) + 1) ||
-            n == 0 || n > 32767)
-        {
-          if (1 != sscanf(&pattern[i], "{,%hd}", &m) ||
-              *(p - 1) == ',' || m == 0 || m > 32767)
-          {
-            if (1 == sscanf(&pattern[i], "{%hd}", &n) &&
-                n > 0 && n <= 32767)
-            {
-              re_compiled->type = TIMES;
-              re_compiled->u.n = n;
-            }
-          }
-          else
-          {
-            re_compiled->type = TIMES_M;
-            re_compiled->u.m = m;
-          }
-        }
-        else
-        {
-          re_compiled->type = TIMES_N;
-          re_compiled->u.n = n;
-        }
-      }
+      /* The only scanf dependency of the PicoCalc image. Parse the two
+         signed decimal fields with strtol, as in newlib's %hd conversion.
+         Preserve the assignment counts even if a literal after a field
+         does not match. Only "{n,}" used %n to check for a complete match. */
       else
       {
-        // m must be greater than n, and none of them may be 0 or negative.
-        if (!(n == 0 || m == 0 || n > 32767 || m > 32767 || m <= n || *(p - 1) == ','))
+        const char *start = &pattern[i + 1];
+        char *end;
+        n = (unsigned short)strtol(start, &end, 10);
+        int have_n = end != start;
+        if (*end == ',')
         {
-          re_compiled->type = TIMES_NM;
+          const char *next = end + 1;
+          m = (unsigned short)strtol(next, &end, 10);
+          if (end != next)
+          {
+            if (m > 0 && m <= 32767 && p[-1] != ',')
+            {
+              if (!have_n)
+              {
+                re_compiled->type = TIMES_M;
+                re_compiled->u.m = m;
+              }
+              else if (n > 0 && n < m)
+              {
+                re_compiled->type = TIMES_NM;
+                re_compiled->u.n = n;
+                re_compiled->u.m = m;
+              }
+            }
+            have_n = 0;
+          }
+          else if (have_n && p == next && n > 0 && n <= 32767)
+          {
+            re_compiled->type = TIMES_N;
+            re_compiled->u.n = n;
+            have_n = 0;
+          }
+        }
+        if (have_n && n > 0 && n <= 32767)
+        {
+          re_compiled->type = TIMES;
           re_compiled->u.n = n;
-          re_compiled->u.m = m;
         }
       }
       if (re_compiled->type != CHAR)

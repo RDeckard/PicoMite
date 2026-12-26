@@ -7077,9 +7077,14 @@ void MIPS16 cmd_option(void)
             getargs(&tp, 1, (unsigned char *)",");              // *EB*
             if (argc > 0)                                       // *EB*
             {                                                   // *EB*
+#if PICOCALC_POWER
+                if (!PicoCalcBacklight(true, getint(argv[0], 0, 255)))
+                    error("Backlight unavailable");
+#else
                 Option.BACKLIGHT_KBD = getint(argv[0], 0, 255); // *EB*
                 set_kbd_backlight(Option.BACKLIGHT_KBD);        // *EB*
                 SaveOptions();                                  // *EB*
+#endif
                 return;                                         // *EB*
             } // *EB*
             else                         // *EB*
@@ -7093,9 +7098,14 @@ void MIPS16 cmd_option(void)
             getargs(&tp, 1, (unsigned char *)",");              // *EB*
             if (argc > 0)                                       // *EB*
             {                                                   // *EB*
+#if PICOCALC_POWER
+                if (!PicoCalcBacklight(false, getint(argv[0], 0, 255)))
+                    error("Backlight unavailable");
+#else
                 Option.BACKLIGHT_LCD = getint(argv[0], 0, 255); // *EB*
                 set_lcd_backlight(Option.BACKLIGHT_LCD);        // *EB*
                 SaveOptions();                                  // *EB*
+#endif
                 return;                                         // *EB*
             } // *EB*
             else                         // *EB*

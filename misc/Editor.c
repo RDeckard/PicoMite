@@ -559,6 +559,241 @@ static void EdDropHeldRepeats(void)
     while (n--)
         getConsole();
 }
+#if PICOCALC_POWER
+/* The draft is an ordinary file on the mounted A: volume. Never borrow a
+   flash slot, touch a saved program, or open the edited file for writing.
+   A complete verified temporary is renamed over our own previous image. */
+#define PM_DRAFT "/.pm-editor"
+#define PM_MAGIC 0x31444d50u /* PMD1, little endian */
+typedef struct {
+    uint32_t magic, length, cursor, original, originalSize, continuation;
+    char path[STRINGSIZE + 4];
+    uint32_t checksum;
+} pm_header;
+static pm_header pm;
+static uint32_t pmSaved;
+static int pmCapacity;
+static bool pmOwner, pmLoading, pmWaiting, pmResumed;
+static uint64_t pmLastKey;
+static lfs_file_t pmFd;
+static uint32_t pmBuf[64];
+static const struct lfs_file_config pmConfig = {.buffer = pmBuf};
+bool PicoCalcEditorBusy;
+
+static int pmOpen(const char *path, int flags)
+{
+    return lfs_file_opencfg(&lfs, &pmFd, path, flags, &pmConfig);
+}
+
+static bool pmClose(bool ok)
+{
+    return lfs_file_close(&lfs, &pmFd) == 0 && ok;
+}
+
+static uint32_t pmChecksum(pm_header *h)
+{
+    return lfs_crc(lfs_crc(0xffffffff, h, offsetof(pm_header, checksum)), EdBuff, h->length);
+}
+
+/* Check both metadata and bytes without a second editor-sized allocation.
+   Neither a name nor a line of text from A: ever goes to the interpreter. */
+static bool pmRead(const char *path, bool load)
+{
+    pm_header h;
+    if (pmOpen(path, LFS_O_RDONLY))
+        return false;
+    bool ok = lfs_file_read(&lfs, &pmFd, &h, sizeof h) == sizeof h &&
+              h.magic == PM_MAGIC && h.length <= pmCapacity - 10 &&
+              h.cursor <= h.length && h.continuation == Option.continuation &&
+              lfs_file_size(&lfs, &pmFd) == sizeof h + h.length &&
+              memchr(h.path, 0, sizeof h.path) &&
+              (!h.path[0] || ((h.path[0] == 'A' || h.path[0] == 'B') &&
+                  h.path[1] == ':' && h.path[2] == '/' && h.path[3] &&
+                  !strchr(h.path+2, ':') && !strstr(h.path+2, "/../") &&
+                  strcmp(h.path, "A:" PM_DRAFT)));
+    if (ok && load)
+    {
+        ok = lfs_file_read(&lfs, &pmFd, EdBuff, h.length) == h.length &&
+             !memchr(EdBuff, 0, h.length) && pmChecksum(&h) == h.checksum;
+        if (ok)
+        {
+            EdBuff[h.length] = 0;
+            pm = h;
+        }
+    }
+    else if (ok)
+    {
+        unsigned char block[128];
+        ok = !memcmp(&h, &pm, sizeof h);
+        for (unsigned i = 0; ok && i < h.length; i += sizeof block)
+        {
+            unsigned n = h.length - i;
+            if (n > sizeof block) n = sizeof block;
+            ok = lfs_file_read(&lfs, &pmFd, block, n) == n && !memcmp(block, EdBuff+i, n);
+        }
+    }
+    return pmClose(ok);
+}
+
+static bool pmDestination(void)
+{
+    int rc = pmOpen(PM_DRAFT, LFS_O_RDONLY);
+    if (rc) return !pmOwner && rc == LFS_ERR_NOENT;
+    pm_header h;
+    return pmClose(pmOwner && lfs_file_read(&lfs, &pmFd, &h, sizeof h) == sizeof h &&
+                   h.magic == PM_MAGIC && h.checksum == pmSaved);
+}
+
+static bool pmCommit(void)
+{
+    if (!pmCapacity || !EdBuff || txtp < EdBuff || txtp >= EdBuff + pmCapacity ||
+        !strcmp(pm.path, "A:" PM_DRAFT) || !pmDestination())
+        return false;
+    unsigned char *end = memchr(EdBuff, 0, pmCapacity);
+    if (!end || end-EdBuff > pmCapacity-10 || txtp > end)
+        return false;
+    pm.magic = PM_MAGIC;
+    pm.length = end - EdBuff;
+    pm.cursor = txtp - EdBuff;
+    pm.continuation = Option.continuation;
+    pm.checksum = pmChecksum(&pm);
+    if (pmOwner && pmSaved == pm.checksum && pmRead(PM_DRAFT, false))
+        return true; /* no repeated flash writes for unchanged work */
+    char tmp[] = "/.pm-tmp0";
+    int rc;
+    for (unsigned i = 0; ; ++i)
+    {
+        if (i == 10) return false;
+        tmp[sizeof tmp-2] = '0'+i;
+        rc = pmOpen(tmp, LFS_O_CREAT | LFS_O_EXCL | LFS_O_WRONLY);
+        if (rc != LFS_ERR_EXIST) break; /* preserve foreign files and interrupted temporaries */
+    }
+    if (rc) return false;
+    if (!pmClose(lfs_file_write(&lfs, &pmFd, &pm, sizeof pm) == sizeof pm &&
+                 lfs_file_write(&lfs, &pmFd, EdBuff, pm.length) == pm.length) ||
+        !pmRead(tmp, false) || lfs_rename(&lfs, tmp, PM_DRAFT))
+    {
+        lfs_remove(&lfs, tmp);
+        return false;
+    }
+    pmOwner = true;
+    pmSaved = pm.checksum;
+    return pmRead(PM_DRAFT, false);
+}
+
+bool PicoCalcDraftSave(void)
+{
+    if (!TextChanged) return true;
+    if (PicoCalcEditorBusy || !pmCapacity || __get_current_exception()) return false;
+    PicoCalcEditorBusy = true;
+    pmWaiting = false;
+    bool ok = pmCommit();
+    PicoCalcEditorBusy = false;
+    return ok;
+}
+
+void PicoCalcDraftTick(int key)
+{
+    if (!pmCapacity || PicoCalcEditorBusy) return;
+    if (key >= 0)
+    {
+        pmWaiting = true;
+        pmLastKey = time_us_64();
+    }
+    else if (pmWaiting && TextChanged && time_us_64() - pmLastKey >= 2000000 &&
+             !PicoCalcDraftSave())
+        editDisplayMsg((unsigned char *)" Draft failed on A:  F1 to save ");
+}
+
+void PicoCalcEditorReset(void)
+{
+    pmCapacity = 0;
+    PicoCalcEditorBusy = pmOwner = pmLoading = pmResumed = pmWaiting = false;
+    TextChanged = false;
+}
+
+bool PicoCalcDraftPending(void)
+{
+    /* Even an empty or truncated record suppresses startup. A name
+       collision reports an unreadable draft and preserves the user's file. */
+    struct lfs_info info;
+    int rc = lfs_stat(&lfs, PM_DRAFT, &info);
+    return rc == 0 ? info.type == LFS_TYPE_REG : rc != LFS_ERR_NOENT;
+}
+
+void edit(unsigned char *args, bool cmdfile);
+void PicoCalcResume(void)
+{
+    unsigned char args[2] = {0};
+    pmLoading = true;
+    cmdline = (unsigned char *)"EDIT"; /* file functions accept explicit drives */
+    edit(args, true);
+}
+
+bool PicoCalcInEditor(void)
+{
+    return pmCapacity != 0 && !pmLoading;
+}
+
+void PicoCalcRedraw(void)
+{
+    if (!PicoCalcInEditor()) return;
+    int x = curx, y = cury;
+    PrintFunctKeys(EDIT);
+    printScreen();
+    SCursor(x, y);
+    drawstatusline = false;
+    PrintStatus();
+    PositionCursor(txtp);
+}
+
+/* The disk hash covers the actual bytes including CR and the final LF.
+   UINT32_MAX means the file did not exist when editing began. */
+/* A zero from ExistsFile can also mean a directory or an I/O failure.
+   Only an explicit "file not found" result authorizes a fresh name. */
+static bool pmVacant(char *file)
+{
+    return ExistsFile(file) == 0 && !MMerrno &&
+           (FSerror == LFS_ERR_NOENT || FSerror == FR_NO_FILE);
+}
+
+static bool pmMatches(void *arg)
+{
+    char *file = arg;
+    if (!file)
+        return pm.original == lfs_crc(0xffffffff, flash_progmemory, MAX_PROG_SIZE);
+    if (pm.originalSize == UINT32_MAX) return pmVacant(file);
+    if (ExistsFile(file) != 1 || FileSize(file) != pm.originalSize) return false;
+    int fn = FindFreeFileNbr();
+    if (!BasicFileOpen(file, fn, FA_READ)) return false;
+    uint32_t crc = 0xffffffff, count = 0;
+    while (!MMerrno && !FileEOF(fn) && count < pm.originalSize)
+    {
+        char c = FileGetChar(fn);
+        crc = lfs_crc(crc, &c, 1);
+        count++;
+    }
+    FileClose(fn);
+    return count == pm.originalSize && crc == pm.original;
+}
+
+static bool EdSaveFile(void *arg);
+static bool pmSaveAs(void *arg)
+{
+    char *file = arg;
+    if ((file[0] != 'A' && file[0] != 'B') || file[1] != ':' || file[2] != '/' ||
+        !file[3] || !strcmp(file, "A:" PM_DRAFT) || strlen(file) > STRINGSIZE-10 ||
+        !pmVacant(file))
+        return false;
+    char tmp[STRINGSIZE];
+    strcpy(tmp, file);
+    strcat(tmp, ".$$$");
+    if (!pmVacant(tmp))
+        return false;
+    return EdSaveFile(file);
+}
+#endif
+
 // edit command:
 //  EDIT              Will run the full screen editor on the current program memory, if run after an error will place the cursor on the error line
 void edit(unsigned char *cmdline, bool cmdfile)
@@ -739,6 +974,52 @@ void edit(unsigned char *cmdline, bool cmdfile)
     edx = edy = curx = cury = y = x = tempx = 0;
     txtp = EdBuff;
     *tknbuf = 0;
+#if PICOCALC_POWER
+    if (pmLoading)
+    {
+        pmCapacity = edit_buff_size;
+        if (!pmRead(PM_DRAFT, true))
+        {
+            PicoCalcEditorReset();
+            error("Draft unreadable on A:");
+        }
+        pmSaved = pm.checksum;
+        pmOwner = pmResumed = true;
+        if (pm.path[0])
+        {
+            filename = pm.path;
+            if (!fstrstr(filename, ".bas")) Option.ColourCode = 0;
+        }
+        txtp = EdBuff + pm.cursor;
+        nbrlines = 1;
+        for (p = EdBuff; *p; ++p)
+        {
+            if (p < txtp)
+            {
+                if (*p == '\n') { y++; x = 0; }
+                else x++;
+            }
+            if (*p == '\n') nbrlines++;
+        }
+        if (x >= VWidth)
+        {
+            edx = x - VWidth + 1;
+            x -= edx;
+        }
+        tempx = x;
+        p++; /* common path drops a final line terminator */
+    }
+    else
+    {
+        memset(&pm, 0, sizeof pm);
+        pm.original = 0xffffffff;
+        pm.originalSize = UINT32_MAX;
+        if (!filename)
+            pm.original = lfs_crc(pm.original, flash_progmemory, MAX_PROG_SIZE);
+    }
+    if (!pmLoading)
+    {
+#endif
     if (filename == NULL)
     {
         fromp = ProgMemory;
@@ -811,6 +1092,13 @@ void edit(unsigned char *cmdline, bool cmdfile)
         }
         if (!fstrstr(filename, ".bas"))
             Option.ColourCode = 0;
+#if PICOCALC_POWER
+        int savedDrive = FatFSFileSystem;
+        getfullfilename(filename, pm.path + 2);
+        pm.path[0] = 'A' + FatFSFileSystem;
+        pm.path[1] = ':';
+        FatFSFileSystem = savedDrive;
+#endif
         p = EdBuff; // (a file that does not exist yet starts empty)
         nbrlines = 0;
         if (ExistsFile(filename))
@@ -818,6 +1106,9 @@ void edit(unsigned char *cmdline, bool cmdfile)
             int fnbr1;
             fnbr1 = FindFreeFileNbr();
             fsize = FileSize(filename);
+#if PICOCALC_POWER
+            pm.originalSize = 0;
+#endif
             BasicFileOpen(filename, fnbr1, FA_READ);
             if (fsize > edit_buff_size - 10)
                 StandardError(29);
@@ -834,7 +1125,13 @@ void edit(unsigned char *cmdline, bool cmdfile)
                     c = '\n';
                 }
                 else
+                {
                     c = FileGetChar(fnbr1);
+#if PICOCALC_POWER
+                    pm.original = lfs_crc(pm.original, &c, 1);
+                    pm.originalSize++;
+#endif
+                }
                 if (c == '\n')
                 {
                     nbrlines++;
@@ -893,6 +1190,9 @@ void edit(unsigned char *cmdline, bool cmdfile)
         }
 #endif
     }
+#if PICOCALC_POWER
+    }
+#endif
     if (nbrlines == 0)
         nbrlines++;
     if (p > EdBuff)
@@ -6907,7 +7207,26 @@ void FullScreenEditor(int xx, int yy, char *fname, int edit_buff_size, bool cmdf
     clipboard[0] = 0;
     buf[0] = 0;
     insert = true;
+#if PICOCALC_POWER
+    pmCapacity = edit_buff_size;
+    pmLoading = false;
+    TextChanged = pmResumed;
+    if (pmResumed)
+    {
+        strcpy(EdMsg, " Draft  ");
+        const char *path = fname ? fname : "Program memory   F1 Save";
+        int room = VWidth > sizeof EdMsg ? sizeof EdMsg - 9 : VWidth - 9;
+        if (room > 4 && strlen(path) > room)
+        {
+            strcat(EdMsg, "...");
+            path += strlen(path) - room + 3;
+        }
+        if (room > 4) strcat(EdMsg, path);
+        editDisplayMsg((unsigned char *)EdMsg);
+    }
+#else
     TextChanged = false;
+#endif
     BreakKeySave = BreakKey;
     BreakKey = 0;
     while (1)
@@ -7662,6 +7981,20 @@ void FullScreenEditor(int xx, int yy, char *fname, int edit_buff_size, bool cmdf
 #endif
                 /* A file is saved before the screen is torn down: if it cannot
                    be, the editor stays open with the text (EdSaveFile). */
+#if PICOCALC_POWER
+                if (c != ESC && TextChanged && pmResumed && !FileTry(pmMatches, fname))
+                {
+                    GetInputString((unsigned char *)"Original changed. New A:/ or B:/ file: ");
+                    if (!FileTry(pmSaveAs, inpbuf))
+                    {
+                        editDisplayMsg((unsigned char *)" Choose a new file. Original kept. ");
+                        break;
+                    }
+                    c = F1; /* save a copy and return to the prompt, never RUN */
+                    fname = pm.path;
+                }
+                else
+#endif
                 if (c != ESC && TextChanged && fname && !FileTry(EdSaveFile, fname))
                 {
                     EdFileMsg("SAVE FAILED");
@@ -7734,6 +8067,13 @@ void FullScreenEditor(int xx, int yy, char *fname, int edit_buff_size, bool cmdf
                     ClearScreen(gui_bcolour); // *EB*
                     SaveToProgMemory();
                 }
+#if PICOCALC_POWER
+                if (pmOwner && (!pmDestination() || lfs_remove(&lfs, PM_DRAFT)))
+                    MMPrintString("Draft retained on A:\r\n");
+                PicoCalcEditorReset();
+#else
+                TextChanged = false; // saved, or explicitly discarded with ESC
+#endif
                 if (cmdfile == false)
                 {
 #ifdef MMBASIC_FM
