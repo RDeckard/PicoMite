@@ -40,6 +40,8 @@ extern "C"
 #include "MMBasic_Includes.h"
 #include "Hardware_Includes.h"
 #if PICOCALC_POWER
+#include "diskio.h"
+#include "pc_bootmenu.h"
 #include "device/usbd.h"
 #include "hardware/dma.h"
 #include "hardware/i2c.h"
@@ -291,10 +293,10 @@ uint8_t PSRAMpin;
 #elif defined(PICOMITEPICOCALC)
 #define MES_SIGNON "\rPicoMitePicoCalc MMBasic " CHIP " V" VERSION "\r\n"
 #elif defined(PICOMITE_PICO2_W_UF2LOADER)
-#define MES_SIGNON "\rPicoMite MMBasic " CHIP " V" VERSION "-rd2b2\r\n"
+#define MES_SIGNON "\rPicoMite MMBasic " CHIP " V" VERSION "-rd2b3\r\n"
 #elif PICO_RP2040
 // Local PicoCalc revision. Keep VERSION unchanged for MM.VER and saved options.
-#define MES_SIGNON "\rPicoMite MMBasic " CHIP " V" VERSION "-rd1b2\r\n"
+#define MES_SIGNON "\rPicoMite MMBasic " CHIP " V" VERSION "-rd1b3\r\n"
 #else
 #define MES_SIGNON "\rPicoMite MMBasic " CHIP " V" VERSION "\r\n"
 #endif
@@ -911,24 +913,51 @@ uint8_t PSRAMpin;
         }
     }
 
+    static bool pcReadMenuBlock(void *ctx, uint8_t *dest)
+    {
+        UINT n;
+        return f_read((FIL *)ctx, dest, 512, &n) == FR_OK && n == 512;
+    }
+
+    /* Use the SD root even at an A: prompt. Keep BASIC's selected drive,
+       working directory and file error policy intact on every failure. */
+    static char *pcCheckMenu(void)
+    {
+        extern FATFS FatFs;
+        FIL menu;
+        if (!pc_menu_mapped()) return "UF2 Loader unavailable";
+        if (!SDCardConfigured()) return "SD card unavailable";
+        if (!FatFs.fs_type || (disk_status(0) & STA_NOINIT))
+            if (f_mount(&FatFs, "B:", 1) != FR_OK) return "SD card unavailable";
+        if (f_open(&menu, "B:/" PC_MENU_FILE, FA_READ) != FR_OK)
+            return "Cannot open B:/" PC_MENU_FILE;
+        bool valid = pc_menu_valid(&menu, f_size(&menu), pcReadMenuBlock);
+        if (f_close(&menu) != FR_OK || !valid)
+            return "Check B:/" PC_MENU_FILE;
+        return NULL;
+    }
+
     /* A standby request may have turned the panel off already. Do not
        repower it or persist the temporary PWM values on a successful cut. */
-    static char *pcPrepareOff(void)
+    static char *pcPrepareOff(bool toMenu)
     {
         pcDraftFailed = false;
         for (int i = 1; i <= MAXOPENFILES; ++i)
             if (FileTable[i].com > MAXCOMPORTS)
                 return "Close files first";
+        if (toMenu)
+        {
+            char *why = pcCheckMenu();
+            if (why) return why;
+        }
         if (!PicoCalcDraftSave())
         {
             pcDraftFailed = true;
             return "Draft not saved on A:";
         }
-        if (pcRestore)
-            return "Power off unavailable";
-        int lcd = pcDark ? pcLcd : pcRegister(5, 0);
+        int lcd = pcRestore ? -1 : pcDark ? pcLcd : pcRegister(5, 0);
         if (lcd < 0 || (lcd & 15))
-            return "Power off unavailable";
+            return toMenu ? "Bootloader unavailable" : "Power off unavailable";
         return pcRememberLcd(lcd) ? NULL : "Save failed";
     }
 
@@ -1093,7 +1122,7 @@ uint8_t PSRAMpin;
         {
             if (!pcDark) pcNotice(pcPowering, false);
             uint64_t shown = time_us_64();
-            why = pcPrepareOff();
+            why = pcPrepareOff(false);
             uint64_t now = time_us_64();
             if (!why && !pcDark && now - shown < 500000 && now - pcLastOnline < 3500000)
                 sleep_ms(500 - (now - shown) / 1000);
@@ -1600,12 +1629,51 @@ uint8_t PSRAMpin;
             error("Standby unavailable");
     }
 
+    // At the prompt error() would close the user's files and reload even
+    // an options page that just failed verification. Leave both intact so
+    // the user can close files or retry. Programs keep ON ERROR semantics.
+    static void pcMenuError(char *why)
+    {
+        if (CurrentLinePtr || OptionErrorSkip) error(why);
+        MMerrno = 16;
+        MMerrline = 0;
+        snprintf(MMErrMsg, sizeof MMErrMsg, "%s", why);
+        MMPrintString(why);
+        MMPrintString("\r\n");
+        *inpbuf = 0; // never offer to rerun an entire compound command
+        longjmp(mark, 1);
+    }
+
+    void PicoCalcBootloader(void)
+    {
+        if (!pcReady()) pcMenuError("Bootloader unavailable");
+        char *why = pcPrepareOff(true);
+        if (why) pcMenuError(why);
+        if (disk_ioctl(0, CTRL_SYNC, NULL) != RES_OK) pcMenuError("SD sync failed");
+
+        // Older BIOS versions have no shutdown lease. Only write after a
+        // positive probe. A lost reply is safe only with a verified readback.
+        int state = pcRegister(PC_SHUT, 0);
+        if (state >= PC_AVAILABLE && state <= PC_REQUEST)
+        {
+            if (pcRegister(PC_SHUT_WRITE, PC_DISARM) != PC_AVAILABLE &&
+                pcRegister(PC_SHUT, 0) != PC_AVAILABLE)
+            {
+                PicoCalcShutdownCheck = 0;
+                pcMenuError("BIOS handoff failed");
+            }
+        }
+        else if (pcJoined || state == PC_CUT)
+            pcMenuError("BIOS handoff failed");
+        pc_menu_reboot();
+    }
+
     void PicoCalcPowerOff(void)
     {
         if (!pcReady())
             error("Power off unavailable");
         if (pcJoined && pcCheckShutdown(false)) return;
-        char *why = pcPrepareOff();
+        char *why = pcPrepareOff(false);
         if (why) error(why);
         if (pcJoined && pcCheckShutdown(false)) return;
         if (pcJoined && pcObserved != PC_JOINED) error("Power off unavailable");

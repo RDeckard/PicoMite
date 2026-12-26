@@ -865,6 +865,7 @@ void PicoCalcClearKeys(void);
 bool PicoCalcBacklight(bool keyboard, uint8_t value);
 void PicoCalcStandby(void);
 void PicoCalcPowerOff(void);
+void PicoCalcBootloader(void);
 int PicoCalcUiInkey(void);
 int PicoCalcUiGetchar(void);
 #else

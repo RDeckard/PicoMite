@@ -1064,6 +1064,16 @@ BIN$(), OCT$() and HEX$() are shortcuts for BASE$(2, ...), BASE$(8, ...) and
 BASE$(16, ...).  Use BASE$ directly for any other base.
 
 See also: BIN$, OCT$, HEX$, STR$, VAL"""),
+    "CPU BOOTLOADER": ("COMMAND", ["CPU BOOTLOADER"], """\
+PICOCALC ONLY
+Opens the SD menu once with a compatible UF2 Loader. Save your work and
+close all files first. The Pico restarts and variables are lost.
+
+Leave the SD card in place. PicoMite checks B:/BOOT2040.UF2 on Pico 1 or
+B:/BOOT2350.UF2 on Pico 2 W and saves the display setting. If a check fails,
+correct the problem and try again from BASIC.
+
+For USB BOOTSEL use UPDATE FIRMWARE."""),
     "CPU POWEROFF": ("COMMAND", ["CPU POWEROFF"], """\
 PICOCALC ONLY
 Shuts down the PicoCalc and discards unsaved work. Save your work

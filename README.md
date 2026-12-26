@@ -10,6 +10,13 @@ to pause a session, then tap ON/OFF to resume. `OPTION AUTOSLEEP 300`
 enables a five-minute idle timeout at the prompt, in EDIT and in FM.
 `OPTION AUTOSLEEP OFF` disables it. Save your work before `CPU POWEROFF`.
 
+With a compatible UF2 Loader installed, save your work, close all files
+and enter `CPU BOOTLOADER` to open the SD menu once. Leave the card in
+place. The command checks `B:/BOOT2040.UF2` (Pico 1) or `B:/BOOT2350.UF2`
+(Pico 2 W), saves the display setting and restarts the Pico. Variables
+are lost. Check the SD file if PicoMite reports an error. For USB BOOTSEL
+use `UPDATE FIRMWARE`.
+
 In this fork, [HELP](docs/HELP_File_Format.md) uses `B:/PicoMite/help.txt`
 when present and falls back to `A:/help.txt`. The [File Manager](docs/FM_User_Manual.md)
 reopens on the last selected file when it is still available.
@@ -24,6 +31,17 @@ boards with 16 MB of flash and PSRAM.
 Back up `A:` before upgrading. Copy `PicoMite.uf2` to `pico2-apps/` on the SD
 card, hold F1 at startup and select that file. Do not install this image
 through USB BOOTSEL.
+
+## SD menu builds
+
+For a storage-aware UF2 Loader, use the packaged `PicoMite.uf2`. When building from source, run this from the repository root with your board, raw UF2 and the version in your build. Example for Pico 1:
+
+```sh
+python3 tools/package_sd.py pico build/PicoMite.uf2 PicoMite.uf2 8.00.00RC7-rd1b3
+```
+
+Copy the result to `pico1-apps/` on the SD. For Pico 2 W, use `pico2_w`, its own build and `pico2-apps/`. The menu uses the declaration in the packaged file to protect internal data when switching OS.
+
 
 ## Upstream releases
 

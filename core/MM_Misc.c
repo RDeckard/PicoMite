@@ -10394,6 +10394,11 @@ void MIPS16 cmd_cpu(void)
         checkend(p);
         PicoCalcPowerOff();
     }
+    else if ((p = checkstring(cmdline, (unsigned char *)"BOOTLOADER")))
+    {
+        checkend(p);
+        PicoCalcBootloader();
+    }
 #endif
     else if ((p = checkstring(cmdline, (unsigned char *)"SLEEP")))
     {
