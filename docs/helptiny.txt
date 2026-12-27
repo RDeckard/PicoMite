@@ -6,8 +6,7 @@ or variable name - quotes are not needed:
     HELP MATH FFT
     HELP MM.INFO(OPTION)
 
-This file carries the syntax of every entry and nothing else.  The PicoMite
-User Manual describes what each one does.
+For descriptions and examples, use the full help.txt file.
 
 The name must match a topic exactly, so use the wildcards to explore:
 
@@ -1037,7 +1036,7 @@ COPY B2B fname1$, fname2$
 COS( number )
 
 ~CPU
-CPU speed bounds
+CPU speed bounds for the Bluetooth builds
 
 ~CPU BOOTLOADER
 CPU BOOTLOADER
@@ -1232,8 +1231,8 @@ DRAW3D CLOSE n1 [, n2, n3, ...]
 DRAW3D CLOSE ALL
 
 ~DRAW3D CREATE
-DRAW3D CREATE n, nv, nf, camera, vertex(), facecount(), faces(), colours() [,
-linecolour()] [, fillcolour()]
+DRAW3D CREATE n, nv, nf, camera, vertex(), facecount(), faces(), colours(),
+linecolour() [, fillcolour()]
 
 ~DRAW3D DIAGNOSE
 DRAW3D DIAGNOSE n, x, y, z [, sort]
@@ -3851,10 +3850,11 @@ OPTION PRINTSCREEN FORMAT BMP | PNG
 
 ~OPTION PROFILING
 OPTION PROFILING counts how often each command and each subroutine or function
-runs, and times the subroutines and functions, so that you can see where a
-program spends its time. The rest of this document describes the optimisations
-the interpreter applies to every program by itself, with nothing to switch on,
-so that you know which forms of a statement are already fast.
+runs, and on supported builds it times subroutines and functions, so that you
+can see where a program spends its time. The rest of this document describes
+the optimisations the interpreter applies to every program by itself, with
+nothing to switch on, so that you know which forms of a statement are already
+fast.
 
 ~OPTION PROFILING ON
 OPTION PROFILING ON
@@ -4851,7 +4851,7 @@ SQL EXEC runs SQL statements: one, or several separated by semicolons.
 SQL INSERT m
 
 ~SQL OPEN
-SQL OPEN "B:/data/club.db"
+SQL OPEN "B:/club.db"
 
 ~SQL QUERY
 SQL QUERY starts a query, and SQL(NEXT) moves to its next row: 1 if there is
@@ -4907,8 +4907,8 @@ STEPPER GC <gcode> [words...]
 STEPPER GC G28                       ' run the homing cycle
 
 ~STEPPER GCODE
-STEPPER GCODE G0|G1|G2|G3|G4|G28|G61|G64|G90|G91|G92|M3|M5 [, X, x] [, Y, y]
-[, Z, z] [, A, a] [, F, feed] [, I, i] [, J, j] [, K, k] [, R, r] [, P, ms]
+STEPPER GCODE G0|G1|G2|G3|G4|G28|G61|G64|G90|G91|M3|M5 [, X, x] [, Y, y] [, Z,
+z] [, A, a] [, F, feed] [, I, i] [, J, j] [, K, k] [, R, r] [, P, ms]
 
 ~STEPPER GS
 STEPPER GS string$
@@ -5423,7 +5423,7 @@ WII CLASSIC OPEN
 List them all with:  HELP WII CLASSIC*
 
 ~WII CLASSIC OPEN
-WII CLASSIC OPEN interrupt_handler [, button_mask]
+WII CLASSIC OPEN [interrupt_handler [, button_mask]]
 
 ~WII NUNCHUCK
 WII NUNCHUCK is the first word of several entries:

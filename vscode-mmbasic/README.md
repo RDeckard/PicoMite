@@ -9,59 +9,26 @@ This extension adds PicoMite-style syntax colouring for MMBasic, using the same 
 - Comment support for `'`, `REM`, and `/* ... */`, plus number detection for decimal/hex/bin/octal literals.
 
 ## How to use locally
-1. In VS Code, run `Developer: Reload Window` after creating the files (or restart VS Code).
-2. Choose `Extensions: Install from VSIX...` and point to a packaged `.vsix`, or run VS Code in extension development mode:
-   - `code --extensionDevelopmentPath d:\Dropbox\PicoMite\PicoMite\vscode-mmbasic`
-3. Switch to the `MMBasic Editor` colour theme if you want the PicoMite palette.
+Install a packaged VSIX using the [installation and upload guide](DISTRIBUTION_GUIDE.md),
+or [build one](BUILD.md). To try the extension from a source checkout, install
+the dependencies as in the build guide, then run this from the repository root.
 
-## Regenerating the keyword list
-The grammar comes from `AllCommands.h`. If that file changes, rerun the helper script below from the workspace root to rebuild the grammar file:
+```sh
+code --extensionDevelopmentPath ./vscode-mmbasic
+```
 
-```powershell
-@'
-import re, pathlib, json
+Open a BASIC file and select the `MMBasic Editor` colour theme.
 
-data = pathlib.Path("AllCommands.h").read_text()
-commands = re.findall(r'\{\(unsigned char \*\)"([^"]+)"\s*,\s*T_CMD', data)
-tokens = re.findall(r'\{\(unsigned char \*\)"([^"]+)"\s*,\s*T_(?:OPER|FUN|FNA|NA)', data)
+## Regenerating the grammar and snippets
 
-def clean(name: str) -> str:
-    pat = re.escape(name)
-    pat = pat.replace(r"\ ", r"\\s+")
-    pat = pat.replace(r"\\\(", r"\\s*\\(")
-    return pat
+From the repository root, run the supplied Python 3 scripts after changing
+`AllCommands.h`. Review the changes to the grammar and snippets before
+packaging. The scripts scan only top-level C files for subcommands, so
+check the subcommands implemented in the subsystem folders separately.
 
-command_pattern = "(?i)\\b(?:" + "|".join(clean(c) for c in sorted(set(commands))) + ")\\b"
-func_tokens = [t for t in sorted(set(tokens)) if re.search(r"[A-Za-z]", t)]
-function_pattern = "(?i)\\b(?:" + "|".join(clean(t) for t in func_tokens) + ")\\b"
-
-grammar = pathlib.Path('vscode-mmbasic/syntaxes/mmbasic.tmLanguage.json')
-grammar.write_text(json.dumps({
-    "name": "MMBasic",
-    "scopeName": "source.mmbasic",
-    "patterns": [
-        {"include": "#comments"},
-        {"include": "#strings"},
-        {"include": "#numbers"},
-        {"include": "#keywords"},
-        {"include": "#functions"}
-    ],
-    "repository": {
-        "comments": {"patterns": [
-            {"name": "comment.block.mmbasic", "begin": "/\\*", "end": "\\*/"},
-            {"name": "comment.line.apostrophe.mmbasic", "match": "'.*$"},
-            {"name": "comment.line.rem.mmbasic", "match": "(?i)^\\s*REM\\b.*$"}
-        ]},
-        "strings": {"name": "string.quoted.double.mmbasic", "begin": "\"", "end": "\"",
-            "patterns": [{"name": "constant.character.escape.mmbasic", "match": "\"\""}]},
-        "numbers": {"patterns": [{"name": "constant.numeric.mmbasic",
-            "match": "(?i)(?<![\\\\w$])(?:[+-]?(?:\\\\d+(?:\\\\.\\\\d*)?|\\\\.\\\\d+)(?:[eE][+-]?\\\\d+)?|&[hH][0-9a-f]+|&[bB][01]+|&[oO][0-7]+)"}]},
-        "keywords": {"patterns": [{"name": "keyword.control.mmbasic", "match": command_pattern}]},
-        "functions": {"patterns": [{"name": "support.function.mmbasic", "match": function_pattern}]}
-    }
-}, indent=2))
-print("Updated grammar")
-'@ | python -
+```sh
+python3 vscode-mmbasic/scripts/gen_grammar.py
+python3 vscode-mmbasic/scripts/gen_snippets.py
 ```
 
 ## Notes

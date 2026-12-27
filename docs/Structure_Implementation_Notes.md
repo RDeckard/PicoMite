@@ -2,7 +2,7 @@
 
 ## Overview
 
-MMBasic structures (user-defined types) are implemented using a **single vartbl entry per structure variable**, regardless of how many members the structure contains. Structure members do NOT create individual entries in `g_vartbl`. Instead, member metadata is stored in a separate **structure type definition table** (`g_structtbl`), and member access is resolved at runtime by calculating byte offsets into a contiguous memory block.
+MMBasic structures (user-defined types) are implemented using a **single vartbl entry per structure variable**, regardless of how many members the structure contains. Structure members do NOT create individual entries in `g_slotrec`. Instead, member metadata is stored in a separate **structure type definition table** (`g_structtbl`), and member access is resolved at runtime by calculating byte offsets into a contiguous memory block.
 
 ## Architecture
 
@@ -10,7 +10,7 @@ MMBasic structures (user-defined types) are implemented using a **single vartbl 
 
 #### 1. Structure Type Definition (`s_structdef`)
 
-Defined in [MMBasic.h](MMBasic.h#L288-L294):
+Defined in [MMBasic.h](../core/MMBasic.h):
 
 ```c
 typedef struct s_structdef {
@@ -23,7 +23,7 @@ typedef struct s_structdef {
 
 #### 2. Structure Member Definition (`s_structmember`)
 
-Defined in [MMBasic.h](MMBasic.h#L280-L286):
+Defined in [MMBasic.h](../core/MMBasic.h):
 
 ```c
 typedef struct s_structmember {
@@ -31,7 +31,7 @@ typedef struct s_structmember {
     unsigned char type;             // T_NBR, T_STR, T_INT, or T_STRUCT (nested)
     unsigned char size;             // String max length, or nested struct type index
     int offset;                     // Byte offset within structure
-    short dims[MAXDIM];             // Array dimensions (0 = not an array)
+    short dimtbl[MAXDIM];             // Array dimensions (0 = not an array)
 } structmember_val;
 ```
 
@@ -46,7 +46,7 @@ typedef struct s_vartbl {
     unsigned char level;            // Scope level (0 = global, >0 = local)
     unsigned char size;             // ** STRUCT TYPE INDEX ** (not string size)
     unsigned char namelen;          // Flags (NAMELEN_EXPLICIT, NAMELEN_STATIC)
-    int/short dims[MAXDIM];         // Array dimensions (for struct arrays)
+    int/short dimtbl[MAXDIM];         // Array dimensions (for struct arrays)
     union u_val {
         MMFLOAT f;
         long long int i;
@@ -63,9 +63,9 @@ typedef struct s_vartbl {
 |-------|---------|------|
 | `g_structtbl[MAX_STRUCT_TYPES]` | Array of pointers to structure type definitions | 32 pointers |
 | `g_structcnt` | Count of defined structure types | int |
-| `g_vartbl[]` | Variable table (structures use ONE entry each) | MAXVARS entries |
+| `g_slotrec[]` | Pointers to variable records, accessed with `VREC(i)` | MAXVARS pointers |
 
-Configuration constants from [configuration.h](configuration.h#L297-L299):
+Configuration constants from [configuration.h](../configuration.h):
 - `MAX_STRUCT_TYPES` = 32 (maximum distinct TYPE definitions)
 - `MAX_STRUCT_MEMBERS` = 16 (maximum members per structure)
 - `MAX_STRUCT_NEST_DEPTH` = 8 (maximum nesting depth)
@@ -86,8 +86,8 @@ DIM pt AS point
 
 Creates:
 1. **One entry in `g_structtbl`** (type definition, allocated once)
-2. **One entry in `g_vartbl`** for variable `pt`
-3. **One contiguous memory block** (16 bytes) pointed to by `g_vartbl[idx].val.s`
+2. **One entry in `g_slotrec`** for variable `pt`
+3. **One contiguous memory block** (16 bytes) pointed to by `VREC(idx)->val.s`
 
 Memory layout for `pt`:
 ```
@@ -104,8 +104,8 @@ DIM points(100) AS point
 ```
 
 Creates:
-1. **One entry in `g_vartbl`** for array `points`
-2. **One contiguous memory block** (16 × 101 = 1616 bytes, accounting for OPTION BASE)
+1. **One entry in `g_slotrec`** for array `points`
+2. **One contiguous memory block** (16 × 101 = 1616 bytes, with OPTION BASE 0)
 
 Memory layout for `points(0)` through `points(100)`:
 ```
@@ -126,14 +126,14 @@ Offset    Content
 | `level` | Scope level (0 = global) |
 | `size` | **Structure type index** into `g_structtbl[]` |
 | `namelen` | Flags: `NAMELEN_STATIC` for static variables |
-| `dims[]` | Array dimensions (0 for simple struct, >0 for arrays) |
+| `dimtbl[]` | Array dimensions (0 for simple struct, >0 for arrays) |
 | `val.s` | **Pointer to allocated struct data** |
 
 ### Key Insight: `size` Field Repurposing
 
 For regular variables, `size` holds string length. For structures:
 - `size` holds the **index into `g_structtbl`** that defines this struct's type
-- Retrieved via: `int struct_type = (int)g_vartbl[idx].size;`
+- Retrieved via: `int struct_type = (int)VREC(idx)->size;`
 - Then access type definition: `g_structtbl[struct_type]`
 
 ## Structure Member Access Resolution
@@ -141,18 +141,18 @@ For regular variables, `size` holds string length. For structures:
 When code accesses `pt.x` or `points(5).y`:
 
 ### Step 1: Parse Variable Name
-In `findvar()` ([MMBasic.c](MMBasic.c#L3378-L3420)):
+In `findvar()` ([MMBasic.c](../core/MMBasic.c)):
 - Detect dot in name: `unsigned char *dot = strchr(name, '.')`
 - Split into base name ("pt") and member path ("x")
 
 ### Step 2: Find Base Variable
-Using `FindStructBase()` ([MMBasic.c](MMBasic.c#L3202-L3260)):
+Using `FindStructBase()` ([MMBasic.c](../core/MMBasic.c)):
 - Hash-based lookup in local then global variable space
 - Verify `type & T_STRUCT`
 - Return struct type index from `size` field
 
 ### Step 3: Resolve Member Path
-Using `ResolveStructMember()` ([MMBasic.c](MMBasic.c#L2944-L3195)):
+Using `ResolveStructMember()` ([MMBasic.c](../core/MMBasic.c)):
 - Look up member in `g_structtbl[type_idx]->members[]`
 - Use `FindStructMember()` for name matching
 - Calculate byte offset from `member.offset`
@@ -168,13 +168,13 @@ Using `ResolveStructMember()` ([MMBasic.c](MMBasic.c#L2944-L3195)):
 
 Structure types are parsed during `PrepareProgram()` (program preparation phase), not at runtime.
 
-### Parsing Flow ([MMBasic.c](MMBasic.c#L650-L810))
+### Parsing Flow ([MMBasic.c](../core/MMBasic.c))
 
 1. **Detect TYPE token** in token stream
 2. **Parse type name** and check for duplicates
 3. **Allocate `s_structdef`** in memory
 4. **Parse members** until END TYPE:
-   - Call `ParseStructMember()` ([Commands.c](Commands.c#L5891-L6070))
+   - Call `ParseStructMember()` ([Commands.c](../core/Commands.c))
    - Calculate aligned offsets
    - Support INTEGER, FLOAT, STRING LENGTH n, nested types
 5. **Finalize type** with padding for alignment
@@ -182,7 +182,7 @@ Structure types are parsed during `PrepareProgram()` (program preparation phase)
 
 ### Member Offset Calculation
 
-From [Commands.c](Commands.c#L6024-L6032):
+From [Commands.c](../core/Commands.c):
 ```c
 // Align integers, floats, and nested structures to 8-byte boundary
 offset = sd->total_size;
@@ -193,7 +193,7 @@ if ((type == T_INT || type == T_NBR || type == T_STRUCT) && (offset % 8) != 0) {
 
 ## Variable Creation (DIM AS structtype)
 
-When `DIM pt AS point` executes ([Commands.c](Commands.c#L4660-L4890)):
+When `DIM pt AS point` executes ([Commands.c](../core/Commands.c)):
 
 1. **Detect AS keyword** and structure type name
 2. **Look up type** in `g_structtbl` → get type index
@@ -251,7 +251,7 @@ members[1] = { name="NAME", type=T_STR, offset=8, size=20 }
 total_size = 32 (8 + 21 = 29, rounded up to 32 for alignment)
 ```
 
-### g_vartbl entries when function runs:
+### Variable records when function runs:
 
 | Index | Name | Type | Size | val.s |
 |-------|------|------|------|-------|

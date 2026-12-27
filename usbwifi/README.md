@@ -25,6 +25,10 @@ VERSION, and write SHA256SUMS.txt again:
 
     cmake -G Ninja -DPICO_BOARD=pico_w -DCMAKE_BUILD_TYPE=Release -S usbwifi/dongle -B build_pico_w
     cmake -G Ninja -DPICO_BOARD=pico2_w -DCMAKE_BUILD_TYPE=Release -S usbwifi/dongle -B build_pico2_w
+    cmake --build build_pico_w
+    cmake --build build_pico2_w
+
+Each build directory contains its own `usbwifi_dongle.uf2`.
 
 ## Where the work is done
 

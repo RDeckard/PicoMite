@@ -1,20 +1,19 @@
 Loadable programs for the PicoMite, firmware 8.00.00RC7
 =====================================================
 
-These programs are written in C and C++ and run with MMBasic's RUN command
-on the PicoMitePC3 firmware: the Pico Computer 3, the Pico Computer 2 and the
-Olimex RP2350pc, with their PSRAM, and from 8.00.00b2 on the PicoMiteHDMIUSB
-firmware once its PSRAM is enabled (OPTION PSRAM PIN). They are built from
-the same sources as the Colour Maximite 2's programs. The release notes (New
-in V8: loadable programs on the PicoMitePC3) tell you more about loadable
-programs.
+The .app programs run from MMBasic on five RP2350 firmware builds with
+PSRAM enabled. PicoMitePC3, PicoMiteHDMIUSB and PicoMiteHDMIUSBWEB drive
+an external monitor. PicoMitePicoCalc and WebMiteRP2350USB use an LCD and
+cannot run the BBC Micro, CP/M, the TRS-80 or The Maximite Orchestra.
+PicoMitePicoCalc needs a 16 MB module with PSRAM. The Pico 1 and Pico 2 W
+SD menu builds lack the application loader.
 
-On a PicoCalc they run on the PicoMitePicoCalc firmware, all but the BBC
-Micro, CP/M, the TRS-80 and The Maximite Orchestra:
-PicoMite_App_User_Guide.pdf's chapter The PicoCalc tells you how.
+For curl, radio and GIT, set OPTION WIFI on a network-capable build.
+PicoMiteHDMIUSBWEB supports these from 8.00.00RC7 with a USB Wi-Fi
+adapter. PicoMiteHDMIUSB has no Wi-Fi.
 
-Copy everything here to the root of the SD card with a PC, keeping the
-folders:
+Back up the SD card before copying folders to its root. Keep existing
+saves and settings. The archive contains these files and folders:
 
   B:/GETTING_STARTED.txt      five steps from this zip to a running program
   B:/roms.bas                 fetches the ROMs and game data that cannot be here
@@ -63,16 +62,13 @@ with a transfer that keeps its exact size, such as TFTP: XMODEM pads a file,
 and RUN then refuses it. A program runs at full speed and returns to MMBasic
 when it ends. MicroPython, Doom, Heretic, Hexen and the NES emulator need
 firmware 8.00.00b1 or later; the BBC Micro and ScummVM need 8.00.00b2 or
-later; SQL needs 8.00.00b3 or later; curl needs 8.00.00b5 or later, and the
-PicoMitePC3 firmware with OPTION WIFI; zip, unzip, gzip, tar and the ZX
+later. SQL needs 8.00.00b3 or later and curl needs 8.00.00b5 or later.
+The zip, unzip, gzip and tar tools and the ZX
 Spectrum need 8.00.00b6 or later; CP/M and the Commodore 64 need 8.00.00b7
-or later; the internet radio needs 8.00.00RC2 or later, and the
-PicoMitePC3, PicoMitePicoCalc or WebMiteRP2350USB firmware with OPTION WIFI;
-the Apple //e and the TRS-80 need 8.00.00RC2 or later; the neural networks,
+or later. The internet radio, the Apple //e and the TRS-80 need 8.00.00RC2 or later; the neural networks,
 the Jupiter Ace, the Dragon, the MSX and the Acorn Electron need 8.00.00RC5
 or later (nn_digits.bas any 8.00.00 with PSRAM); GIT needs 8.00.00RC6 or
-later, and the PicoMitePC3, PicoMitePicoCalc or WebMiteRP2350USB firmware
-with OPTION WIFI; the Acorn Atom and The Maximite Orchestra have been tried
+later. The Acorn Atom and The Maximite Orchestra have been tried
 on 8.00.00RC6. Their folders joined this zip on 16 and 17 December 2026.
 PicoMite_App_User_Guide.pdf, in the supplementary manuals, describes every
 program.
@@ -591,11 +587,11 @@ Kyrandia), which are left out to leave the PSRAM to the games.
 
 SQL databases
 -------------
-  SQL OPEN "B:/data/club.db"        in a BASIC program
+  SQL OPEN "B:/club.db"        in a BASIC program
   RUN "B:/sql/computers.bas"        the example
 
 sql.mod is SQLite 3.47.0, the database engine of MMBasic's SQL command and
-SQL( function on the PicoMitePC3 and PicoMiteHDMIUSB firmware, which give
+SQL( function on the PSRAM builds listed above. Together they give
 BASIC programs SQL databases on the SD card (B:) or a USB flash drive (C:);
 a database on A: is refused. It is not a program to RUN: SQL OPEN loads it
 from A:/sql, or else from B:/sql, and SQL CLOSE unloads it, so the sql folder
@@ -618,7 +614,7 @@ curl
   RUN "B:/curl/curl.app", "-o B:/page.html https://example.com/"
 
 curl 8.23.0, with its usual options, for files and pages over HTTP and HTTPS,
-on the PicoMitePC3 firmware with the PSRAM enabled and OPTION WIFI set. Its
+on the Wi-Fi builds listed above with PSRAM and OPTION WIFI set. Its
 folder can be on B: or A:; cacert.pem, beside curl.app, is the list of the
 certificate authorities that HTTPS sites are checked against. Save downloads
 to the SD card (B:): A: is small and slow to write. The whole RUN line can
@@ -627,7 +623,9 @@ be at most 255 characters; -K reads options from a file.
 
 GIT, for GitHub
 ---------------
+  DRIVE "B:" : CHDIR "/"
   GIT CLONE "yourname/yourrepo"
+  CHDIR "/yourrepo"
   GIT STATUS
   GIT PUSH "what I did"
   GIT PULL
@@ -635,8 +633,8 @@ GIT, for GitHub
 
 GIT is an MMBasic command, not a program to RUN: it keeps a folder of the card
 in step with a repository on GitHub, and needs the two files here, git.mod and
-cacert.pem. It finds them in B:/git, or copy the folder to A: as A:/git. A
-public repository can be cloned with nothing else. To send your own work you
+cacert.pem. Copy the folder to A:/git. The module may stay in B:/git but
+cacert.pem must be in A:/git. Cloning a public repository requires no token. To send your own work you
 need a GitHub account and an access token, in a file named token in A:/git:
 git/README.txt has the steps, and the User Manual's chapter on GitHub has the
 rest. Anyone with the board can use the token, so give it only the
@@ -649,8 +647,8 @@ Internet radio
   RUN "B:/radio/radio.app", "http://stream.example.com/live.mp3"
 
 Internet radio stations and podcasts through the PicoMite's own sound, on
-the PicoMitePC3, PicoMitePicoCalc or WebMiteRP2350USB firmware with OPTION
-WIFI set, from 8.00.00RC2. It finds stations in the radio-browser directory
+the Wi-Fi builds listed above with OPTION WIFI set, from 8.00.00RC2.
+It finds stations in the radio-browser directory
 and podcasts in Apple's, keeps your favourites, and plays a podcast's
 episode while it downloads it to the card. It plays MP3 and AAC (AAC-LC and
 HE-AAC), sent as a plain stream or as HLS, at the best rate a station has:
@@ -706,10 +704,14 @@ on other boards yet. It does not run on the PicoCalc.
 
 zip, unzip, gzip and tar
 ------------------------
-  RUN "B:/zip/zip.app", "-r B:/backup.zip A:/*"
+  RUN "B:/zip/zip.app", "-r B:/backup.zip A:/* -x git/token"
   RUN "B:/zip/unzip.app", "B:/games.zip -d B:/games"
   RUN "B:/zip/gzip.app", "-d B:/log.txt.gz"
   RUN "B:/zip/tar.app", "-xzvf B:/project.tar.gz -C B:/project"
+
+Use a new backup name. The -x option above excludes A:/git/token, but an
+existing archive would retain an older copy. Check for other private files
+before sharing a backup.
 
 Four programs for archives and compressed files, named after the tools they
 copy and taking the commonest of their options: zip and unzip for .zip

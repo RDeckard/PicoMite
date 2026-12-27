@@ -15,42 +15,43 @@ The 3D graphics system in PicoMite MMBasic provides commands and functions for c
 
 ## 3D Command Reference
 
-### 3D CREATE
+### DRAW3D CREATE
 
 Creates a new 3D object in memory.
 
 **Syntax:**
 ```basic
-3D CREATE n, nv, nf, camera, vertex(), facecount(), faces(), colours() [, linecolour()] [, fillcolour()]
+DRAW3D CREATE n, nv, nf, camera, vertex(), facecount(), faces(), colours(), linecolour() [, fillcolour()]
 ```
 
 **Parameters:**
 
 | Parameter | Description |
 |-----------|-------------|
-| `n` | Object number (1 to 8) |
+| `n` | Object number (1 to 32) |
 | `nv` | Number of vertices (minimum 3) |
 | `nf` | Number of faces (minimum 1) |
 | `camera` | Camera number to use for this object (1 to 3) |
-| `vertex()` | 2D array of vertex coordinates (nv × 3: x, y, z for each vertex) |
+| `vertex()` | 2D float array with three coordinates per vertex. With `OPTION BASE 0` use `vertex(2, nv-1)`. |
 | `facecount()` | 1D array containing the number of vertices for each face (minimum 3 per face) |
-| `faces()` | 1D array listing vertex indices for each face (concatenated) |
+| `faces()` | 1D array of vertex indices from 0 to nv-1, listed face by face |
 | `colours()` | 1D array of color values used by the object |
-| `linecolour()` | Optional: 1D array of color indices for face edges (one per face) |
+| `linecolour()` | 1D array of edge colour indices, one per face. Leave this argument empty for the foreground colour when specifying fills. |
 | `fillcolour()` | Optional: 1D array of color indices for face fills (one per face) |
 
 **Example:**
 ```basic
 ' Create a simple triangle (single face)
 DIM vertex(2, 2) AS FLOAT
-DIM facecount(0) AS INTEGER
+DIM facecount(1) AS INTEGER
+DIM linecolour(1) AS INTEGER
 DIM faces(2) AS INTEGER
 DIM colours(1) AS INTEGER
 
 ' Define 3 vertices
-vertex(0, 0) = 0 : vertex(0, 1) = 50 : vertex(0, 2) = 0   ' Top
-vertex(1, 0) = -50 : vertex(1, 1) = -50 : vertex(1, 2) = 0 ' Bottom-left
-vertex(2, 0) = 50 : vertex(2, 1) = -50 : vertex(2, 2) = 0  ' Bottom-right
+vertex(0, 0) = 0 : vertex(1, 0) = 50 : vertex(2, 0) = 0   ' Top
+vertex(0, 1) = -50 : vertex(1, 1) = -50 : vertex(2, 1) = 0 ' Bottom-left
+vertex(0, 2) = 50 : vertex(1, 2) = -50 : vertex(2, 2) = 0  ' Bottom-right
 
 ' Define face with 3 vertices
 facecount(0) = 3
@@ -59,26 +60,28 @@ faces(0) = 0 : faces(1) = 1 : faces(2) = 2
 ' Define colors
 colours(0) = RGB(WHITE)
 colours(1) = RGB(RED)
+linecolour(0) = 0
 
-3D CAMERA 1, 500  ' Set up camera first
-3D CREATE 1, 3, 1, 1, vertex(), facecount(), faces(), colours()
+DRAW3D CAMERA 1, 500  ' Set up camera first
+DRAW3D CREATE 1, 3, 1, 1, vertex(), facecount(), faces(), colours(), linecolour()
+DRAW3D SHOW 1, 0, 0, 250, 1
 ```
 
 **Notes:**
 - The object is stored in memory and must be explicitly closed when no longer needed.
-- The camera must be configured before creating objects that reference it.
+- Set the camera before displaying an object that uses it.
 - Vertices are normalized to unit vectors internally, with magnitude stored separately.
 - Centroids and surface normals are calculated automatically for each face.
 
 ---
 
-### 3D CAMERA
+### DRAW3D CAMERA
 
 Configures a camera for 3D projection.
 
 **Syntax:**
 ```basic
-3D CAMERA n, viewplane [, x] [, y] [, panx] [, pany]
+DRAW3D CAMERA n, viewplane [, x] [, y] [, panx] [, pany]
 ```
 
 **Parameters:**
@@ -95,10 +98,10 @@ Configures a camera for 3D projection.
 **Example:**
 ```basic
 ' Basic camera setup with default position
-3D CAMERA 1, 500
+DRAW3D CAMERA 1, 500
 
 ' Camera with custom position and panning
-3D CAMERA 1, 400, 100, 50, -20, 10
+DRAW3D CAMERA 1, 400, 100, 50, -20, 10
 ```
 
 **Notes:**
@@ -108,20 +111,20 @@ Configures a camera for 3D projection.
 
 ---
 
-### 3D SHOW
+### DRAW3D SHOW
 
 Displays a 3D object on screen, clearing any previous display of that object.
 
 **Syntax:**
 ```basic
-3D SHOW n, x, y, z [, nonormals] [, depthmode]
+DRAW3D SHOW n, x, y, z [, nonormals] [, depthmode]
 ```
 
 **Parameters:**
 
 | Parameter | Description |
 |-----------|-------------|
-| `n` | Object number (1 to 8) |
+| `n` | Object number (1 to 32) |
 | `x` | X position in 3D space (range -32766 to 32766) |
 | `y` | Y position in 3D space (range -32766 to 32766) |
 | `z` | Z position in 3D space (distance from camera) |
@@ -131,16 +134,16 @@ Displays a 3D object on screen, clearing any previous display of that object.
 **Example:**
 ```basic
 ' Display object at position (0, 0, 200)
-3D SHOW 1, 0, 0, 200
+DRAW3D SHOW 1, 0, 0, 200
 
 ' Display showing all faces (no hidden face removal)
-3D SHOW 1, 0, 0, 200, 1
+DRAW3D SHOW 1, 0, 0, 200, 1
 
 ' Display with vertex-based depth sorting
-3D SHOW 1, 0, 0, 200, 0, 1
+DRAW3D SHOW 1, 0, 0, 200, 0, 1
 
 ' Wireframe with hidden-line removal (depth tested)
-3D SHOW 1, 0, 0, 200, 0, 2
+DRAW3D SHOW 1, 0, 0, 200, 0, 2
 ```
 
 **Notes:**
@@ -151,44 +154,44 @@ Displays a 3D object on screen, clearing any previous display of that object.
 - `depthmode=2` is available on `rp2350` builds only.
 - `depthmode=2` requires a framebuffer/memory-mapped display target (for example VGA/HDMI frame memory).
 - In hidden-line mode, wireframe edges are depth-tested against visible faces.
-- To use hidden-line wireframe, create wireframe faces (`fillcolour` omitted in `3D CREATE`, or face fill set to no-fill).
+- To use hidden-line wireframe, create wireframe faces (`fillcolour` omitted in `DRAW3D CREATE`, or face fill set to no-fill).
 - Ensure edge colours are visible against the background (for example, avoid black edges on a black background).
 - Hidden-line mode is slower than solid rendering because it builds a depth buffer before drawing edges.
 
 ---
 
-### 3D WRITE
+### DRAW3D WRITE
 
 Displays a 3D object on screen without clearing the previous display.
 
 **Syntax:**
 ```basic
-3D WRITE n, x, y, z [, nonormals] [, depthmode]
+DRAW3D WRITE n, x, y, z [, nonormals] [, depthmode]
 ```
 
 **Parameters:**
-Same as `3D SHOW`.
+Same as `DRAW3D SHOW`.
 
 **Example:**
 ```basic
 ' Draw object without clearing (useful for layering)
-3D WRITE 1, 0, 0, 200
+DRAW3D WRITE 1, 0, 0, 200
 ```
 
 **Notes:**
 - Use this when you want to overlay multiple objects or positions.
 - Does not update the bounding box for automatic clearing.
-- `depthmode=2` is supported for `3D WRITE` on `rp2350` builds, with the same constraints as `3D SHOW`.
+- `depthmode=2` is supported for `DRAW3D WRITE` on `rp2350` builds, with the same constraints as `DRAW3D SHOW`.
 
 ---
 
-### 3D ROTATE
+### DRAW3D ROTATE
 
 Rotates one or more 3D objects using a quaternion.
 
 **Syntax:**
 ```basic
-3D ROTATE quaternion(), n1 [, n2, n3, ...]
+DRAW3D ROTATE quaternion(), n1 [, n2, n3, ...]
 ```
 
 **Parameters:**
@@ -196,7 +199,7 @@ Rotates one or more 3D objects using a quaternion.
 | Parameter | Description |
 |-----------|-------------|
 | `quaternion()` | 1D array of 5 elements: w, x, y, z, m (quaternion components + magnitude) |
-| `n1, n2, ...` | Object numbers to rotate (1 to 8) |
+| `n1, n2, ...` | Object numbers to rotate (1 to 32) |
 
 **Example:**
 ```basic
@@ -211,59 +214,58 @@ quat(3) = 0             ' z
 quat(4) = 1             ' magnitude
 
 ' Apply rotation to object 1
-3D ROTATE quat(), 1
+DRAW3D ROTATE quat(), 1
 
 ' Apply rotation to multiple objects
-3D ROTATE quat(), 1, 2, 3
+DRAW3D ROTATE quat(), 1, 2, 3
 ```
 
 **Notes:**
 - Quaternion rotation avoids gimbal lock that can occur with Euler angles.
-- The rotation is applied to the object's internal rotated vertices, allowing cumulative rotations.
-- To reset to original orientation, use `3D RESET`.
+- Each rotation starts from the reference vertices. To make the current orientation the new reference, use `DRAW3D RESET`.
 
 ---
 
-### 3D RESET
+### DRAW3D RESET
 
-Resets one or more 3D objects to their original (pre-rotation) state.
+Makes each object's current orientation the starting point for subsequent rotations. To return to the original orientation, apply an identity quaternion before changing the reference.
 
 **Syntax:**
 ```basic
-3D RESET n1 [, n2, n3, ...]
+DRAW3D RESET n1 [, n2, n3, ...]
 ```
 
 **Parameters:**
 
 | Parameter | Description |
 |-----------|-------------|
-| `n1, n2, ...` | Object numbers to reset (1 to 8) |
+| `n1, n2, ...` | Object numbers to reset (1 to 32) |
 
 **Example:**
 ```basic
-' Reset single object
-3D RESET 1
+' Keep the current rotation of object 1 as its new reference
+DRAW3D RESET 1
 
-' Reset multiple objects
-3D RESET 1, 2, 3
+' Set new references for three objects
+DRAW3D RESET 1, 2, 3
 ```
 
 ---
 
-### 3D LIGHT
+### DRAW3D LIGHT
 
 Sets the light source position and ambient lighting level for an object.
 
 **Syntax:**
 ```basic
-3D LIGHT n, x, y, z, ambient
+DRAW3D LIGHT n, x, y, z, ambient
 ```
 
 **Parameters:**
 
 | Parameter | Description |
 |-----------|-------------|
-| `n` | Object number (1 to 8) |
+| `n` | Object number (1 to 32) |
 | `x` | Light source X position (range -32766 to 32766) |
 | `y` | Light source Y position (range -32766 to 32766) |
 | `z` | Light source Z position (range -32766 to 32766) |
@@ -272,7 +274,7 @@ Sets the light source position and ambient lighting level for an object.
 **Example:**
 ```basic
 ' Set light source above and to the left, with 30% ambient
-3D LIGHT 1, -100, 100, -50, 30
+DRAW3D LIGHT 1, -100, 100, -50, 30
 ```
 
 **Notes:**
@@ -282,20 +284,20 @@ Sets the light source position and ambient lighting level for an object.
 
 ---
 
-### 3D SET FLAGS
+### DRAW3D SET FLAGS
 
 Sets rendering flags for specific faces of a 3D object.
 
 **Syntax:**
 ```basic
-3D SET FLAGS n, flag, face1, count1 [, face2, count2, ...]
+DRAW3D SET FLAGS n, flag, face1, count1 [, face2, count2, ...]
 ```
 
 **Parameters:**
 
 | Parameter | Description |
 |-----------|-------------|
-| `n` | Object number (1 to 8) |
+| `n` | Object number (1 to 32) |
 | `flag` | Flag value (0 to 255) |
 | `face` | Starting face index |
 | `count` | Number of faces to set |
@@ -312,93 +314,93 @@ Sets rendering flags for specific faces of a 3D object.
 **Example:**
 ```basic
 ' Enable lighting for all 6 faces of a cube
-3D SET FLAGS 1, 8, 0, 6
+DRAW3D SET FLAGS 1, 8, 0, 6
 
 ' Hide faces 2 and 3
-3D SET FLAGS 1, 1, 2, 2
+DRAW3D SET FLAGS 1, 1, 2, 2
 
 ' Combine flags: lighting + inverted normal
-3D SET FLAGS 1, 12, 0, 1  ' 12 = 8 + 4
+DRAW3D SET FLAGS 1, 12, 0, 1  ' 12 = 8 + 4
 ```
 
 ---
 
-### 3D HIDE
+### DRAW3D HIDE
 
 Hides one or more 3D objects by clearing their display area.
 
 **Syntax:**
 ```basic
-3D HIDE n1 [, n2, n3, ...]
+DRAW3D HIDE n1 [, n2, n3, ...]
 ```
 
 **Parameters:**
 
 | Parameter | Description |
 |-----------|-------------|
-| `n1, n2, ...` | Object numbers to hide (1 to 8) |
+| `n1, n2, ...` | Object numbers to hide (1 to 32) |
 
 **Example:**
 ```basic
-3D HIDE 1
-3D HIDE 1, 2, 3
+DRAW3D HIDE 1
+DRAW3D HIDE 1, 2, 3
 ```
 
 ---
 
-### 3D HIDE ALL
+### DRAW3D HIDE ALL
 
 Hides all currently displayed 3D objects.
 
 **Syntax:**
 ```basic
-3D HIDE ALL
+DRAW3D HIDE ALL
 ```
 
 ---
 
-### 3D RESTORE
+### DRAW3D RESTORE
 
 Restores (redraws) previously hidden 3D objects at their last displayed position.
 
 **Syntax:**
 ```basic
-3D RESTORE n1 [, n2, n3, ...]
+DRAW3D RESTORE n1 [, n2, n3, ...]
 ```
 
 **Parameters:**
 
 | Parameter | Description |
 |-----------|-------------|
-| `n1, n2, ...` | Object numbers to restore (1 to 8) |
+| `n1, n2, ...` | Object numbers to restore (1 to 32) |
 
 **Example:**
 ```basic
-3D HIDE 1
+DRAW3D HIDE 1
 ' ... do something else ...
-3D RESTORE 1  ' Redraws at same position
+DRAW3D RESTORE 1  ' Redraws at same position
 ```
 
 **Notes:**
-- The object must have been previously displayed with `3D SHOW`.
+- The object must have been previously displayed with `DRAW3D SHOW`.
 - An error occurs if the object is not currently hidden.
 
 ---
 
-### 3D DIAGNOSE
+### DRAW3D DIAGNOSE
 
 Outputs diagnostic information about a 3D object's faces.
 
 **Syntax:**
 ```basic
-3D DIAGNOSE n, x, y, z [, sort]
+DRAW3D DIAGNOSE n, x, y, z [, sort]
 ```
 
 **Parameters:**
 
 | Parameter | Description |
 |-----------|-------------|
-| `n` | Object number (1 to 8) |
+| `n` | Object number (1 to 32) |
 | `x` | X position in 3D space |
 | `y` | Y position in 3D space |
 | `z` | Z position in 3D space |
@@ -413,7 +415,7 @@ For each face, prints:
 
 **Example:**
 ```basic
-3D DIAGNOSE 1, 0, 0, 200
+DRAW3D DIAGNOSE 1, 0, 0, 200
 ' Output:
 ' Face 0 at distance 210.5 dot product is -0.85 so the face is Showing
 ' Face 1 at distance 195.2 dot product is 0.42 so the face is Hidden
@@ -422,126 +424,126 @@ For each face, prints:
 
 ---
 
-### 3D CLOSE
+### DRAW3D CLOSE
 
 Closes one or more 3D objects and frees their memory.
 
 **Syntax:**
 ```basic
-3D CLOSE n1 [, n2, n3, ...]
+DRAW3D CLOSE n1 [, n2, n3, ...]
 ```
 
 **Parameters:**
 
 | Parameter | Description |
 |-----------|-------------|
-| `n1, n2, ...` | Object numbers to close (1 to 8) |
+| `n1, n2, ...` | Object numbers to close (1 to 32) |
 
 **Example:**
 ```basic
-3D CLOSE 1
-3D CLOSE 1, 2, 3
+DRAW3D CLOSE 1
+DRAW3D CLOSE 1, 2, 3
 ```
 
 ---
 
-### 3D CLOSE ALL
+### DRAW3D CLOSE ALL
 
 Closes all 3D objects and frees all associated memory.
 
 **Syntax:**
 ```basic
-3D CLOSE ALL
+DRAW3D CLOSE ALL
 ```
 
 ---
 
 ## 3D Function Reference
 
-### 3D(XMIN n)
+### DRAW3D(XMIN n)
 
 Returns the minimum X coordinate of the bounding box for the last display of object `n`.
 
 **Syntax:**
 ```basic
-x = 3D(XMIN n)
+x = DRAW3D(XMIN n)
 ```
 
 ---
 
-### 3D(XMAX n)
+### DRAW3D(XMAX n)
 
 Returns the maximum X coordinate of the bounding box for the last display of object `n`.
 
 **Syntax:**
 ```basic
-x = 3D(XMAX n)
+x = DRAW3D(XMAX n)
 ```
 
 ---
 
-### 3D(YMIN n)
+### DRAW3D(YMIN n)
 
 Returns the minimum Y coordinate of the bounding box for the last display of object `n`.
 
 **Syntax:**
 ```basic
-y = 3D(YMIN n)
+y = DRAW3D(YMIN n)
 ```
 
 ---
 
-### 3D(YMAX n)
+### DRAW3D(YMAX n)
 
 Returns the maximum Y coordinate of the bounding box for the last display of object `n`.
 
 **Syntax:**
 ```basic
-y = 3D(YMAX n)
+y = DRAW3D(YMAX n)
 ```
 
 ---
 
-### 3D(X n)
+### DRAW3D(X n)
 
 Returns the X position where object `n` was last displayed.
 
 **Syntax:**
 ```basic
-x = 3D(X n)
+x = DRAW3D(X n)
 ```
 
 ---
 
-### 3D(Y n)
+### DRAW3D(Y n)
 
 Returns the Y position where object `n` was last displayed.
 
 **Syntax:**
 ```basic
-y = 3D(Y n)
+y = DRAW3D(Y n)
 ```
 
 ---
 
-### 3D(Z n)
+### DRAW3D(Z n)
 
 Returns the Z position where object `n` was last displayed.
 
 **Syntax:**
 ```basic
-z = 3D(Z n)
+z = DRAW3D(Z n)
 ```
 
 ---
 
-### 3D(DISTANCE n)
+### DRAW3D(DISTANCE n)
 
 Returns the average distance from the camera to all faces of object `n`.
 
 **Syntax:**
 ```basic
-d = 3D(DISTANCE n)
+d = DRAW3D(DISTANCE n)
 ```
 
 **Notes:**
@@ -555,8 +557,10 @@ d = 3D(DISTANCE n)
 ```basic
 ' 3D Rotating Cube Example
 OPTION EXPLICIT
+DIM INTEGER i
+DIM FLOAT angle, ax, ay
 
-DIM vertex(7, 2) AS FLOAT      ' 8 vertices, 3 coords each
+DIM vertex(2, 7) AS FLOAT      ' 8 vertices, 3 coords each
 DIM facecount(5) AS INTEGER    ' 6 faces
 DIM faces(23) AS INTEGER       ' 6 faces x 4 vertices
 DIM colours(6) AS INTEGER      ' Color palette
@@ -570,7 +574,7 @@ DATA -25,-25,25, 25,-25,25, 25,25,25, -25,25,25
 
 RESTORE
 FOR i = 0 TO 7
-  READ vertex(i, 0), vertex(i, 1), vertex(i, 2)
+  READ vertex(0, i), vertex(1, i), vertex(2, i)
 NEXT i
 
 ' Each face has 4 vertices
@@ -579,7 +583,7 @@ FOR i = 0 TO 5 : facecount(i) = 4 : NEXT i
 ' Face vertex indices (counter-clockwise when viewed from outside)
 DATA 0,1,2,3, 5,4,7,6, 0,4,5,1, 2,6,7,3, 0,3,7,4, 1,5,6,2
 
-RESTORE
+' Continue reading from the face data after the 24 vertex values
 FOR i = 0 TO 23 : READ faces(i) : NEXT i
 
 ' Define colors
@@ -598,14 +602,14 @@ FOR i = 0 TO 5
 NEXT i
 
 ' Set up camera
-3D CAMERA 1, 400
+DRAW3D CAMERA 1, 400
 
 ' Create the cube
-3D CREATE 1, 8, 6, 1, vertex(), facecount(), faces(), colours(), linecolour(), fillcolour()
+DRAW3D CREATE 1, 8, 6, 1, vertex(), facecount(), faces(), colours(), linecolour(), fillcolour()
 
 ' Enable lighting
-3D LIGHT 1, -100, 100, -50, 40
-3D SET FLAGS 1, 8, 0, 6  ' Enable lighting for all faces
+DRAW3D LIGHT 1, -100, 100, -50, 40
+DRAW3D SET FLAGS 1, 8, 0, 6  ' Enable lighting for all faces
 
 ' Animation loop
 angle = 0
@@ -621,19 +625,18 @@ DO
   quat(3) = SIN(ax/2) * SIN(ay/2)
   quat(4) = 1
   
-  ' Reset and apply rotation
-  3D RESET 1
-  3D ROTATE quat(), 1
+  ' Apply an absolute rotation to the original vertices
+  DRAW3D ROTATE quat(), 1
   
   ' Display
-  3D SHOW 1, 0, 0, 150
+  DRAW3D SHOW 1, 0, 0, 150
   
   PAUSE 20
   angle = angle + 2
   IF angle >= 360 THEN angle = 0
 LOOP UNTIL INKEY$ <> ""
 
-3D CLOSE ALL
+DRAW3D CLOSE ALL
 END
 ```
 
@@ -644,7 +647,7 @@ END
 ### Coordinate System
 - X axis: Positive to the right
 - Y axis: Positive upward
-- Z axis: Positive toward the camera (away from screen)
+- Z axis: The camera is at zero. Use positive Z for the object in front of it.
 
 ### Quaternion Format
 The quaternion array has 5 elements:
@@ -664,8 +667,8 @@ Two modes are available:
 
 ### Memory Management
 - Each 3D object allocates memory for vertices, faces, colors, normals, and other data.
-- Always use `3D CLOSE` or `3D CLOSE ALL` when finished to free memory.
-- Maximum 8 simultaneous objects and 3 cameras.
+- Always use `DRAW3D CLOSE` or `DRAW3D CLOSE ALL` when finished to free memory.
+- Up to 32 objects and 3 cameras, subject to available memory.
 
 ---
 

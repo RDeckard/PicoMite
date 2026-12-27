@@ -4,7 +4,12 @@ A loadable program is C or C++ built separately from the firmware and run with `
 firmware's services through a table (`loader/pmimg.h`) and runs at full speed from the PSRAM, then returns to MMBasic.
 The design is in `docs/Loader_Plan.md`.
 
-So far this is the PC3 build only, and the services are the console, time, `poll`, `leave`, `alloc`, the
+Enable PSRAM and use a build with the application loader. The
+[board list](../../docs/PicoMite_App_User_Guide.md#which-boards-run-them)
+covers `PC3`, `HDMIUSB`, `HDMIUSBWIFI`, `PICOCALC` and `WEBUSBRP2350`.
+Network services need a Wi-Fi build.
+
+The services include the console, time, `poll`, `leave`, `alloc`, the
 firmware's `memcpy`/`memset`/`memmove`, `psram_size`, the files and directories, the display, the keyboard and
 gamepads, the mouse, sound, I/O (pins, ADC, PWM, I2C, SPI and the COM ports), setting the clock, the watchdog and the
 network (Wi-Fi, DNS, TCP and UDP); and USER modules (below). Two services came after 8.00.00RC2, at the end of the
@@ -16,7 +21,10 @@ table, so a program checks `cmm2->size` before it calls them (as `apps/radio/rad
 You need the Arm GNU Toolchain 13.3 (the firmware's own) and Python 3. `build.py` finds the compiler in
 `ARM_TOOLCHAIN_DIR`, on the PATH, or in the toolchain's usual Windows folder.
 
-```
+From the repository root, run the following commands. Stay in `tools/sdk` for the other build examples.
+
+```sh
+cd tools/sdk
 python build.py out/hello.app examples/hello.c
 ```
 

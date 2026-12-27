@@ -52,7 +52,7 @@ value = GPS(item)
 | `TIME` | String | Current time in "HH:MM:SS" format: local time in the zone set with `OPTION TIMEZONE` (UTC if that is 0 or OFF). |
 | `DATE` | String | Current date in "DD-MM-YYYY" format: the local date, as `TIME`. |
 | `VALID` | Integer | Returns 1 if the GPS fix is valid, 0 otherwise. |
-| `SATELLITES`| Integer | Number of satellites in view/used. |
+| `SATELLITES`| Integer | Number of satellites used for the fix. |
 | `FIX` | Integer | Fix quality indicator (0=Invalid, 1=GPS fix, 2=DGPS fix). |
 | `DOP` | Float | Dilution of Precision. |
 | `GEOID` | Float | Geoidal separation in meters. |
@@ -62,7 +62,7 @@ On RP2350 based PicoMites, additional astronomical calculations are available:
 | Item | Type | Description |
 | :--- | :--- | :--- |
 | `SIDEREAL` | Float | Local Sidereal Time in hours. |
-| `JULIAN` | Float | Julian Date. |
+| `JULIAN` | Float | Julian centuries since J2000.0. |
 
 ## LOCATION Command (Astronomy Context)
 
@@ -86,10 +86,15 @@ PRINT mydat
 
 ## Example Usage
 
-```basic
-' Configure GPS on GP0 (TX) and GP1 (RX)
-OPTION GPS GP0, GP1
+Save your work. If GP0 and GP1 are free, configure the UART once at the prompt.
 
+```basic
+OPTION GPS GP0, GP1
+```
+
+After the restart, run this program.
+
+```basic
 ' Wait for a valid fix
 PRINT "Waiting for GPS fix..."
 DO WHILE GPS(VALID) = 0
@@ -109,9 +114,9 @@ LOOP
 ## Technical Details
 
 -   **Source Files**:
-    -   `MM_Misc.c`: Handles the `OPTION GPS` command parsing and configuration storage.
-    -   `Serial.c`: Manages the UART hardware interrupts and data diversion to the GPS buffers.
-    -   `GPS.c`: Contains the NMEA parser and the `GPS()` function implementation.
+    -   [core/MM_Misc.c](../core/MM_Misc.c) Handles the `OPTION GPS` command parsing and configuration storage.
+    -   [io/Serial.c](../io/Serial.c) Manages the UART hardware interrupts and data diversion to the GPS buffers.
+    -   [io/GPS.c](../io/GPS.c) Contains the NMEA parser and the `GPS()` function implementation.
 -   **Supported NMEA Sentences**:
     -   `GGA`: Global Positioning System Fix Data (Time, Position, Fix Type, Satellites, Altitude).
     -   `RMC`: Recommended Minimum Specific GNSS Data (Time, Date, Position, Speed, Track).

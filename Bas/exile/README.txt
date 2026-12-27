@@ -61,6 +61,10 @@ You need PicoMite firmware 6.03.02b11 or later.  The game checks and says
 so if the board is older; PRINT MM.VER at the prompt reports what you
 have.
 
+Use the complete game folder. The source checkout alone lacks the
+generated game data. Without PSRAM, check FLASH LIST and back up the
+library and slots 1 and 2 before replacing or erasing anything.
+
 Copy the whole Exile folder onto a drive on the board, keeping the
 files together.  It does not matter which drive, or what the folder
 is called - the game finds everything beside itself.  Then:

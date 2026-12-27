@@ -42,7 +42,7 @@ On serial terminals, FM requests the terminal to resize if the configured `Optio
 | `B:` | Second storage device (SD, NOR flash, or similar) |
 | `C:` | USB Mass Storage Class device (RP2350 USB builds only) |
 
-Pressing `A`, `B`, or `C` switches the active panel to that drive. If the requested drive is not ready, FM reports the error on the status line and does not switch.
+See [Changing Drives](#changing-drives) before copying files to removable storage.
 
 ## Screen Layout
 
@@ -65,7 +65,7 @@ The status line at the bottom shows the result of the last operation, the curren
 
 ## Keyboard Shortcuts
 
-Each command has a single mnemonic letter and a function key. Cursor movement and panel switching additionally accept WordStar-style Ctrl-key alternatives so FM remains usable on terminals without arrow or paging keys. Command letters are case-insensitive.
+Many commands have both a mnemonic letter and a function key. Cursor movement and panel switching additionally accept WordStar-style Ctrl-key alternatives so FM remains usable on terminals without arrow or paging keys. Command letters are case-insensitive.
 
 | Action | Letter | Function key | Other |
 |---|---|---|---|
@@ -93,7 +93,7 @@ Each command has a single mnemonic letter and a function key. Cursor movement an
 | Duplicate selected item | `D` | — | — |
 | Move selected / marked item(s) to other panel | `M` | — | — |
 | New file (create and edit) | `N` | — | — |
-| Make / change drive | `A`, `B`, `C` | — | — |
+| Change drive | `A`, `B`, `C` | — | — |
 | Go to path | `G` | — | — |
 | Cycle sort mode | `S` | — | — |
 | Mark / unmark current item | — | — | `Space` |
@@ -112,11 +112,11 @@ Each command has a single mnemonic letter and a function key. Cursor movement an
 
 ### Switching Panels
 
-`TAB`, `LEFT`, or `RIGHT` toggles the active panel. `Ctrl-S` makes the left panel active; `Ctrl-D` makes the right panel active.
+`Tab` toggles the active panel. `Left` or `Ctrl-S` selects the left panel. `Right` or `Ctrl-D` selects the right panel.
 
 ### Changing Drives
 
-Press `A`, `B`, or `C` to switch the active panel to that drive. If the drive is not available, FM stays on the current drive.
+Press `A`, `B`, or `C` to change the active panel's drive. If a supported removable drive is unavailable, FM can switch that panel to `A:` and display `Drive not ready, switched to A:`. Check the drive letters and paths in both headers before copying or moving files.
 
 ### Go To Path
 
@@ -217,7 +217,7 @@ Prompts for a directory name and creates it in the active panel's current path.
 
 ### New File — `N`
 
-Prompts for a filename, creates an empty file in the active panel's current path, and immediately opens it in the built-in editor. If the file already exists it is not changed: FM highlights it, ready for `F4` to edit it.
+Prompts for a filename, creates an empty file in the active panel's current path, and immediately opens it in the built-in editor. An existing file is left intact. FM highlights it if the filter allows it. Check the selected name before pressing `F4` to edit.
 
 ### Go To Path — `G`
 
@@ -233,8 +233,15 @@ Press `F4` or `E` to open the selected file in the built-in editor. The current 
 
 ### Exiting The Editor
 
-- `ESC` or `F1` — saves (if modified) and returns directly to FM.
-- `F2` inside the editor on a `.BAS` file — saves and runs the program. FM relaunches when the program ends.
+- `F1` saves changes and returns to FM.
+- `Esc` exits without saving. If you have made changes, `Y` then `Enter` discards them. Answer `N` to keep editing.
+- `F2` on a `.BAS` file saves and runs the program. FM relaunches when the program ends.
+
+### PicoCalc drafts
+
+The editor in the [Pico 1 and Pico 2 W builds](../README.md#picocalc-builds) keeps a separate draft on `A:` after two seconds without typing, before standby and on a coordinated shutdown request. Keep space free on `A:` even when editing on the SD card. A sudden loss of power can still cost you recent edits.
+
+At startup, a valid draft reopens at the saved cursor position without running the program. Press `F1` to save. If the original has changed or the card is missing, give a new, unused full path such as `A:/COPY.BAS`. Saving or confirming discard clears the draft. For a shutdown warning, see `HELP CPU POWEROFF`.
 
 ### Error Location Seek
 
@@ -293,7 +300,7 @@ FM saves its full state when exiting or launching a program:
 - Per-panel sort mode.
 - Per-panel filename filter.
 
-On the next `FM` invocation the state is restored. If a saved path is no longer accessible (e.g. drive removed), FM reports a partial restore on the status line and defaults the affected panel to the drive root.
+On the next `FM` invocation the state is restored. If a saved drive or path is unavailable, FM reports a partial restore and keeps the initial drive and directory for that panel.
 
 ## Notes For Manual Integration
 

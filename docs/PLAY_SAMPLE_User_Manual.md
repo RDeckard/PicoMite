@@ -46,7 +46,7 @@ PLAY RESUME
 | `sustain` | Sustain level as a percentage (0 to 100). The steady-state volume held after the decay phase completes. 0 = note dies after decay (no sustain). |
 | `release` | Release time in milliseconds (0 to 30000). Time for the envelope to fade from the sustain level to silence after `PLAY RELEASE` is issued. 0 = instant silence on release. |
 | `freqR, attackR, decayR, sustainR, releaseR` | Optional right-channel pitch and ADSR parameters. When supplied, the right channel uses these values independently of the left channel. |
-| `interrupt` | Optional. A label (subroutine) to call when the release phase completes and the note has finished. The subroutine must end with `IRETURN`. |
+| `interrupt` | Optional. Called when playback finishes. End a named subroutine with `END SUB` or a handler at a label with `IRETURN`. |
 
 If `freqR..releaseR` are omitted, both channels use `freq..release`.
 
@@ -146,7 +146,7 @@ Next i%
 
 ## Examples
 
-The current full demo program is included in `play_sample_demo.bas`:
+The current full demo program is included in [Testfiles/play_sample_demo.bas](../Testfiles/play_sample_demo.bas).
 
 ```basic
 ' ============================================================
@@ -346,7 +346,7 @@ Data 261.6, 329.6, 700
 - The ADSR envelope uses 16.16 fixed-point arithmetic for smooth, click-free amplitude transitions.
 - Each `PLAY SAMPLE` call allocates two 8 KB swing buffers for double-buffered output. These are freed when playback stops.
 - The waveform arrays are read directly from MMBasic integer memory — they are not copied. Do not modify the arrays while playback is active.
-- The `left%()` and `right%()` arrays must be one-dimensional integer arrays of the same size.
+- Use global or `STATIC` one-dimensional integer arrays of the same size for `left%()` and `right%()`.
 
 ## Error Messages
 

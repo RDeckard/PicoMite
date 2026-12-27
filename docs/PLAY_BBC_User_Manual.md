@@ -4,7 +4,7 @@
 
 `PLAY BBC SOUND` and `PLAY BBC ENVELOPE` are the BBC Micro's `SOUND` and `ENVELOPE` statements, with the same parameters, the same units and the same behaviour. They give MMBasic a four-channel sequencer: notes are queued with a duration and play in order without the program having to time them, chords can be started together, and an envelope can shape both the pitch and the volume of a note while it plays. A BBC Micro program's sound effects and tunes carry across with only the `PLAY BBC` prefix added.
 
-Channels 1 to 3 are square-wave tones and channel 0 is a noise source, as on the BBC. The output is mono (the same signal on both sides), band-limited so sustained notes stay clean at the top of the range, and plays through whatever audio output the firmware is configured for (PWM, I2S or VS1053). `PLAY VOLUME` applies.
+Channels 1 to 3 are square-wave tones and channel 0 is a noise source, as on the BBC. The output is mono (the same signal on both sides), band-limited so sustained notes stay clean at the top of the range, and plays through whatever audio output the firmware is configured for (PWM, I2S, VS1053 or Bluetooth on supported builds). `PLAY VOLUME` applies.
 
 Available on all firmware versions.
 
@@ -25,7 +25,7 @@ PLAY RESUME
 | `channel` | The channel word `&HSFC` (0 to 65535). Only three fields are used: `C` (bits 0-1) is the channel 0 to 3, `F` (bit 4, `&H10`) flushes the channel's queue and stops its current note before this one is queued, and `S` (bits 8-9, `&H100` to `&H300`) is the number of *other* channels this note waits for (see Synchronising). Plain `1`, `2`, `3` and `0` are the four channels with no flush and no sync. |
 | `amplitude` | `-15` to `0` sets the volume, `-15` loudest and `0` silent (a rest). `1` to `16` selects an envelope defined with `PLAY BBC ENVELOPE`, which then controls the volume and may bend the pitch. |
 | `pitch` | 0 to 255 in quarter-semitones. `89` is A4 (440 Hz) and each 4 is a semitone, so 48 is an octave. See the pitch table below. On channel 0 only the low three bits are used, and they select one of the eight noises - see Noise below. |
-| `duration` | 0 to 255 in twentieths of a second (255 = 12.75 s). `255` means play until the channel is flushed or `PLAY STOP` is given. `0` is treated as the shortest note, one hundredth of a second. |
+| `duration` | 1 to 254 in twentieths of a second (up to 12.7 s). `255` means play until the channel is flushed or `PLAY STOP` is given. `0` is treated as the shortest note, one hundredth of a second. |
 
 ### Pitch values
 
@@ -68,7 +68,7 @@ has been given one, 3 and 7 are silent.
 
 ### Queues and blocking
 
-Each channel has a queue of 8 notes. A `PLAY BBC SOUND` returns at once when there is room, so a tune can be written as a run of statements and the program carries on while it plays. When a channel's queue is full the statement waits for a slot to come free, exactly as the BBC did, so a loop of `PLAY BBC SOUND` statements paces itself to the music. Ctrl-C works while it waits. Timer and other MMBasic interrupts are held off until the statement completes, so keep queues short in a program that relies on them, or use the flush bit.
+Each channel has a queue of 16 notes. `MM.INFO(BBC BUFFER 1)` gives channel 1’s free slots. `MM.INFO(BBC BUFFER)` returns the fewest free slots across all four channels. A `PLAY BBC SOUND` returns at once when there is room, so a tune can be written as a run of statements and the program carries on while it plays. When a channel's queue is full the statement waits for a slot to come free, exactly as the BBC did, so a loop of `PLAY BBC SOUND` statements paces itself to the music. Ctrl-C works while it waits. Timer and other MMBasic interrupts are held off until the statement completes, so keep queues short in a program that relies on them, or use the flush bit.
 
 A note of duration 255 on a channel holds up everything queued behind it on that channel until the channel is flushed.
 
@@ -135,7 +135,7 @@ Volume
 
 ## Memory
 
-The engine keeps its state (the four channels and their queues, the sixteen envelopes and the noise generator, about 470 bytes) in a block taken from the MMBasic heap by the first `PLAY BBC SOUND` or `PLAY BBC ENVELOPE` a program issues, so a program that does not use it pays nothing. `MEMORY` shows it under General, rounded up to 1K. The block is kept until the program's variables are cleared by `RUN`, `NEW` or loading a program; `PLAY STOP` silences the engine but keeps the block and its envelopes. While the engine is playing it also holds two 2 KB output buffers, as `PLAY TONE` and `PLAY SOUND` do, and those are released whenever the output stops.
+The engine keeps its state (the four channels and their queues, the sixteen envelopes and the noise generator) in a block taken from the MMBasic heap by the first `PLAY BBC SOUND` or `PLAY BBC ENVELOPE` a program issues, so a program that does not use it pays nothing. `MEMORY` shows it under General, rounded up to 1K. The block is kept until the program's variables are cleared by `RUN`, `NEW` or loading a program; `PLAY STOP` silences the engine but keeps the block and its envelopes. While the engine is playing it also holds two 2 KB output buffers (4 KB each with Bluetooth audio), as `PLAY TONE` and `PLAY SOUND` do, and those are released whenever the output stops.
 
 ## Stopping, pausing and status
 

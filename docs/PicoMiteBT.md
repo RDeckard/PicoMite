@@ -80,6 +80,8 @@ the VT100 escape sequences MMBasic emits natively.
 
 ### Setup
 
+Run `ble_term.py` and `ble_bridge.py` from the `user-tools` directory of the source tree.
+
 1. **Install `bleak`:**
    ```
    pip install bleak
@@ -134,6 +136,11 @@ mode. **Ctrl-C alone is forwarded to MMBasic as the BASIC break key.**
 
 ### XMODEM file transfer
 
+Use a new destination name at either end. Receiving opens the file for
+overwrite before the transfer finishes. `XMODEM R` without a filename
+replaces the program in memory and clears saved variables. XMODEM transfers
+whole 128-byte blocks, so a received file may contain trailing padding.
+
 ble_term implements **XMODEM-CRC** (128-byte packets) directly over
 the BLE link — no external file-transfer tool required. The
 workflow mirrors the Tera Term style but driven from the one window:
@@ -141,7 +148,7 @@ workflow mirrors the Tera Term style but driven from the one window:
 **Send a file to the Pico:**
 1. At the MMBasic prompt, type:
    ```
-   XMODEM R progname
+   XMODEM R "prog.bas"
    ```
    The Pico starts emitting NAKs (you'll see them in the terminal).
 2. Press **Ctrl-]** then **s**. ble_term prompts:
@@ -157,7 +164,7 @@ workflow mirrors the Tera Term style but driven from the one window:
 **Receive a file from the Pico:**
 1. At the MMBasic prompt, type:
    ```
-   XMODEM S progname
+   XMODEM S "prog.bas"
    ```
    The Pico starts sending packets.
 2. Press **Ctrl-]** then **r**. ble_term prompts for the host file to
@@ -170,7 +177,7 @@ it works through transient BLE hiccups.
 
 ### Auto-reconnect
 
-If the Pico reboots (e.g. `OPTION CPU_SPEED` change or watchdog),
+If the Pico reboots (e.g. `OPTION CPUSPEED` change or watchdog),
 ble_term detects the BLE disconnect, scans, and reconnects
 automatically. Keystrokes typed during the reconnect window are
 buffered and delivered as soon as the link is back. Each session
@@ -210,7 +217,7 @@ If you prefer using your existing terminal (Tera Term on Windows,
 PuTTY on Linux, `telnet` on macOS) instead of ble_term, `ble_bridge.py`
 forwards BLE NUS over TCP and you connect a Telnet client to
 `127.0.0.1:5555`. The bridge speaks full Telnet NVT (IAC doubling,
-CR-NUL stuffing) so XMODEM and YMODEM work the same as in WEB build.
+CR-NUL stuffing) for XMODEM transfers. This firmware no longer supports YMODEM.
 
 The detailed per-OS setup follows. **If you're new here, use `ble_term`
 above — it's simpler and covers all three OSes from one script.**
@@ -274,7 +281,7 @@ python ble_bridge.py PicoMite-77BA --port 6000
 
 ### Auto-reconnect
 
-If you reboot the Pico (`OPTION CPU_SPEED`, error trap, manual reset)
+If you reboot the Pico (`OPTION CPUSPEED`, error trap, manual reset)
 the bridge automatically reconnects within ~10 seconds without dropping
 the Tera Term TCP session. You'll see this in the bridge console:
 ```
@@ -483,7 +490,7 @@ following soon after. If you "pair" without then connecting, iOS may
 silently un-pair. Always connect from an app right after pairing.
 
 ### Reconnect delay
-Rebooting the Pico (`OPTION CPU_SPEED`, watchdog reset, etc.) means
+Rebooting the Pico (`OPTION CPUSPEED`, watchdog reset, etc.) means
 ~10 seconds before the bridge reconnects. Breakdown of where the time
 goes:
 - Pico firmware boot + cyw43 BT firmware download: ~3-5 s
@@ -518,13 +525,10 @@ not a real limitation — mentioned only because it's a common question.
 RFCOMM-class throughput is not the goal — this is a console link.
 Typical sustained throughput is ~5-20 KB/s depending on the host's BLE
 stack and connection parameters. Fast enough for typing, listing
-programs, and **both `XMODEM` and `YMODEM`** transfers (YMODEM in
-particular is a strict 8-bit-clean test of the whole pipeline and
-runs through cleanly at 200 MHz CPU). Not suited for moving large
-binary files end-to-end.
+programs and transferring small files with XMODEM. Large files can take a long time.
 
-### CPU speed bounds
-The cyw43 wireless driver and btstack are polled from the main loop,
+### CPU speed bounds for the Bluetooth builds
+On PicoMiteBT the cyw43 wireless driver and btstack are polled from the main loop,
 as the WebMite polls its WiFi. At low
 CPU speeds, the per-event processing margin becomes too tight for
 sustained bidirectional traffic and the link destabilises. To prevent
@@ -532,16 +536,14 @@ this the build enforces a CPU-speed range:
 
 - **`MIN_CPU = 200 MHz`** — the safe floor for BLE on RP2350. Below
   this the BLE stack can't reliably keep up with `AutoSave` paste-ins
-  or `XMODEM`/`YMODEM` transfers.
-- **`MAX_CPU = 396 MHz`** — comfortable overclock headroom for
-  RP2350-A on Pico 2 W. Lower than the standard PicoMite ceiling so
-  the cyw43 SPI link stays well within its 50 MHz rating even when
-  the PIO divider scaling rounds up.
+  or XMODEM transfers.
+- **`MAX_CPU = 472 MHz`** is a firmware limit. It does not imply the
+  board will run reliably at that speed.
 
-`ResetOptions` (triggered on first boot after flashing, or after any
-`MagicKey` change) sets `Option.CPU_Speed` to **200 MHz**. You can
-adjust within bounds via `OPTION CPU` but the firmware rejects values
-outside `[200000, 396000]`.
+On PICOBTRP2350 and PICOBTHRP2350, `OPTION CPUSPEED` takes kHz. Only
+clock rates the hardware can generate between 200000 and 472000 are
+accepted. Save your work before changing the setting at the prompt.
+The board restarts.
 
 When pasting very large programs over BT, prefer **`AUTOSAVE N`**
 (no-echo). The echo path roughly doubles BLE traffic; suppressing it
@@ -672,9 +674,9 @@ Everything below applies to both, unless it says otherwise.
 | Mice | Bluetooth LE, a Classic keyboard's touchpad, and PS/2 | Bluetooth LE, a Classic keyboard's touchpad, and USB |
 | Audio | a Bluetooth speaker or an I2S DAC | a Bluetooth speaker or an I2S DAC |
 | Serial ports | COM1, COM2, and a Bluetooth serial device as COM7 | COM1, COM2, USB serial devices as COM3 to COM6, and a Bluetooth serial device as COM7 |
-| CPU speed | 200 to 396 MHz, set with `OPTION CPUSPEED` | set by the HDMI resolution |
+| CPU speed | 200 to 472 MHz firmware limits for `OPTION CPUSPEED` | set by the HDMI resolution |
 | Largest program | 208 KB | 180 KB |
-| MMBasic heap | 320 KB | 220 KB |
+| MMBasic heap | 316 KB | 220 KB |
 
 ### Keyboards, mice and game controllers
 
@@ -940,7 +942,7 @@ link"), which are useful when reporting a problem.
   that need it, such as `PLAY MIDI` and `PLAY STREAM`). The audio outputs
   are Bluetooth and an I2S DAC.
 - PicoMiteRP2350BTH: a PS/2 keyboard (a PS/2 mouse still works).
-- PicoMiteHDMIBTH: PS/2 devices, the `CAMERA` commands and `YMODEM`, and
+- PicoMiteHDMIBTH: PS/2 devices, the `CAMERA` commands and
   the full set of HDMI resolutions (it has the same reduced set as the
   PicoMiteHDMIWEB).
 - WiFi, on both.

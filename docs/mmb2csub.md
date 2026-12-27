@@ -30,7 +30,7 @@ What you can expect:
 | transcendental maths (SIN, LOG), string formatting | 3–4x |
 | mostly calling the firmware already (graphics, files) | very little |
 
-The Julia set demo in `examples/` is the top row: 119 seconds interpreted on
+The [Julia set demo](../Bas/julia.bas) is the top row: 119 seconds interpreted on
 an RP2040 and 5.9 converted, 86 seconds and 2.5 on an RP2350 - 20x and 35x,
 from the same file, drawing a byte-identical image on both. The RP2350 gains
 more because its processor runs compiled code much faster than it runs the
@@ -78,7 +78,7 @@ from wherever you unpacked the firmware source.
 
 | | |
 |---|---|
-| **Python 3.6 or later** | 3.8+ recommended |
+| **Python 3.7 or later** | 3.8+ recommended |
 | **Arm GNU toolchain** | `arm-none-eabi-gcc` — the same compiler that builds the firmware |
 | **pyelftools** | a Python package; `armcfgen.py` reads the linked ELF with it |
 | **The PicoMite firmware source** | for `PicoCFunctions.h` and `mmcsub.h` |
@@ -186,7 +186,7 @@ through `\\wsl.localhost\<distro>\home\<you>\...` — no copying needed.
 
 ### 2.4 Linux
 
-**Python** is already present on any current distribution. Check it is 3.6 or
+**Python** is already present on any current distribution. Check it is 3.7 or
 later with `python3 --version`. Use `python3` in place of `python` throughout
 this manual if your system has no `python`.
 
@@ -392,20 +392,27 @@ what the second section of the listing is for.
 
 ### Step 5 — convert it, keeping everything, and check it works
 
+Keep an independent copy of the source and work in a scratch directory.
+To preview one routine, add `--dry-run`. This still writes the generated
+`.c` and `.txt` files. **Preview one routine at a time.** With multiple
+routines, even `--dry-run` can overwrite the `.bak` and delete an existing
+`--library` file before processing the routines.
+
 ```
 python mmb2csub.py myprogram.bas DrawFrame
 ```
 
 The default keeps the original routine commented out and the generated C as
 comments, so you can read what happened. Your previous version is saved as
-`myprogram.bas.bak` regardless.
+`myprogram.bas.bak` unless you use `--no-backup`.
 
-Load it and run it. If it works, go on. If it does not, `--dry-run` builds and
-reports without touching your source, and `--keep-c` leaves the C on disk.
+Load and test the result. For another conversion, restore `myprogram.bas`
+from your original copy first. The tool rejects an already converted program.
 
 ### Step 6 — if it does not fit, make it lean
 
-The comments cost program memory — the interpreter stores the text.
+The interpreter stores the comments as program text. For each alternative
+below, start with the original `myprogram.bas` and use a fresh library filename.
 
 ```
 python mmb2csub.py myprogram.bas DrawFrame --lean
@@ -414,7 +421,6 @@ python mmb2csub.py myprogram.bas DrawFrame --lean
 `--lean` drops the commented-out original, the embedded C, and the CSUB's own
 internal comments, and refills the hex eight words to a line. For a small
 program that is the difference between 7.9 KB of program text and 4.5 KB.
-Nothing is lost: the `.bak` has the original and the C regenerates.
 
 `--no-c` and `--no-original` do one each if you want to keep the other.
 
@@ -447,12 +453,12 @@ binary as it goes, so what it costs is the blob and nothing more. A program can
 do it for itself, as its first statement:
 
 ```basic
-LIBRARY LOAD "mylib.bas", O
+LIBRARY LOAD "mylib.bas"
 ```
 
-It installs the library and restarts the program, and on every later run it
-sees the library is already the right one and does nothing — so this is a
-reasonable thing to leave in a program you give somebody.
+This installs the library and restarts the program. A matching library can
+be reused. Leave out `O` or `OVERWRITE` in programs you share. It bypasses
+confirmation and replaces a different flash library. Back up that library first.
 
 ### Step 7 — prove it gives the same answer
 
@@ -577,9 +583,9 @@ limit for practical purposes — the wrapper fills it with `PEEK(VARADDR x)`,
 which is the same call the interpreter makes to build an argument pointer.
 It costs a little wrapper text and nothing at run time.
 
-**Program memory.** `text` in the listing, against what `MM.INFO(PROGRAM SIZE)`
-tells you is free. Remedies, in order: `--lean`, then crunching the rest of the
-program (`XMODEM C`, `AUTOSAVE C`, `LOAD ,C`), then `LIBRARY SAVE`.
+**Program memory.** Compare `prog` in the listing with `Free` under
+`Program` in `MEMORY`. Try `--lean`, then crunching the rest of the program
+(`XMODEM C`, `AUTOSAVE C`, `LOAD ,C`), then `--library` and `LIBRARY LOAD`.
 
 **Self-contained is best.** A routine that only touches its parameters converts
 cleanly and cheaply. Every global it reaches costs an argument and makes the
@@ -602,8 +608,8 @@ A.2 has the detail.
 | | |
 |---|---|
 | `--list` | report what can be converted and what it costs; change nothing |
-| `--dry-run` | build and report, leave the source alone |
-| `--library FILE` | write the CSUBs and wrappers to FILE, for `LIBRARY SAVE`. A bare filename goes beside your program; give a path to put it elsewhere |
+| `--dry-run` | preview one routine in a working copy. See Step 5 for file side effects |
+| `--library FILE` | write the CSUBs and wrappers to FILE, for `LIBRARY LOAD`. A bare filename goes beside your program; give a path to put it elsewhere |
 | `--lean` | keep nothing but the CSUB (with `--library`, applies to FILE) |
 | `--no-c` | do not keep the generated C as comments |
 | `--no-original` | delete the original routine rather than commenting it out |
@@ -622,7 +628,9 @@ the wrapper carries the original name instead.
 
 ## 7. Getting the program onto the board
 
-`user-tools/xsend.py` sends a program by XMODEM straight into program memory:
+Save the program on the board and any saved variables you need first.
+`user-tools/xsend.py` uses `XMODEM RECEIVE` without a filename, replacing
+the program in memory and clearing saved variables.
 
 ```
 python xsend.py COM7 myprogram.bas
@@ -1009,8 +1017,8 @@ program memory.
 **The library costs the blob and nothing more.** `LIBRARY LOAD "file.bas"`
 reads the file itself, converting each CSUB's hex to binary as it streams
 past, and never stores the hex text at all. So the limit is simply the library
-area — a slot the size of program memory, 100 KB on an RP2040 and 144 KB on an
-RP2350 — against the blob alone, not against 3.4x of it.
+area, one program slot whose size depends on the firmware build. Compare
+the slot size with the blob alone.
 
 `solar_eclipse` is the case that makes the difference plain: its 37 KB
 `sefunc` becomes a 37 KB library entry and loads on either board (section 9).

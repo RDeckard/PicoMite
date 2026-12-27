@@ -12,8 +12,8 @@ Several BLIT commands use single-letter buffer identifiers:
 |--------|------|-------------|
 | `F` | Framebuffer | Primary off-screen buffer (created with `FRAMEBUFFER CREATE`) |
 | `L` | Layer | Secondary overlay buffer (created with `FRAMEBUFFER LAYER`) |
-| `N` | Display | Physical display buffer (VGA/HDMI only, requires RGB121 MODE 2/3) |
-| `2` | Second FB | Second framebuffer (VGA/HDMI only) |
+| `N` | Display | Display buffer on VGA/HDMI, or the LCD panel for `BLIT FRAMEBUFFER` |
+| `2` | Second FB | Second framebuffer (RP2350 VGA/HDMI only) |
 | `T` | Top Layer | Additional overlay (RP2350 VGA/HDMI only) |
 
 ---
@@ -325,7 +325,7 @@ BLIT FLASH slot, dst, x1, y1, x2, y2, w, h [, transparent]
 | Parameter | Description |
 | :--- | :--- |
 | `slot` | Image slot number: 1-3 flash, 4-8 the RAM slots 1-5 (RP2350 with PSRAM only) |
-| `dst` | Destination buffer: `L`, `F`, `N` (VGA only), `T` (RP2350 VGA only) |
+| `dst` | Destination buffer: `L`, `F`, `N` (VGA/HDMI), `T` and `2` (RP2350 VGA/HDMI) |
 | `x1`, `y1` | Top-left corner within the flash image (source region origin) |
 | `x2`, `y2` | Top-left corner on the destination buffer |
 | `w`, `h` | Width and height to copy |
@@ -337,7 +337,7 @@ BLIT FLASH slot, dst, x1, y1, x2, y2, w, h [, transparent]
 - Images are stored in RGB121 format, in flash or in PSRAM.
 - Source region must fit within the image dimensions.
 - A RAM slot holds an image or a program, not both: `RAM SAVE` refuses a slot that holds an image, and `RAM ERASE` clears either.
-- On non-VGA builds, `N` is not available as a destination.
+- On LCD builds, copy to `F` or `L`. On VGA/HDMI use a 4-bit mode for `BLIT FLASH`.
 
 ### Example
 
@@ -373,8 +373,8 @@ BLIT FRAMEBUFFER src, dst, x1, y1, x2, y2, w, h [, transparent]
 
 | Parameter | Description |
 | :--- | :--- |
-| `src` | Source buffer: `L`, `F`, `N`, `T` (RP2350 VGA only) |
-| `dst` | Destination buffer: `L`, `F`, `N`, `T` (RP2350 VGA only) |
+| `src` | Source buffer: `L`, `F`, `N`, plus `T` and `2` on RP2350 VGA/HDMI |
+| `dst` | Destination buffer: `L`, `F`, `N`, plus `T` and `2` on RP2350 VGA/HDMI |
 | `x1`, `y1` | Source region top-left |
 | `x2`, `y2` | Destination top-left |
 | `w`, `h` | Width and height to copy |
@@ -384,7 +384,7 @@ BLIT FRAMEBUFFER src, dst, x1, y1, x2, y2, w, h [, transparent]
 
 - Source and destination must be different buffers.
 - When both buffers are in-memory, uses fast RGB121 nibble copy.
-- On non-VGA builds with LCD displays, `N` reads from or writes to the physical LCD panel.
+- On LCD builds, `N` reads from or writes to the physical LCD panel.
 - Supports transparency: pixels matching the transparent colour are not written.
 
 ### Example

@@ -151,9 +151,9 @@ To **return** a string, set the length byte and write the characters:
 s[0] = 3; s[1] = 'a'; s[2] = 'b'; s[3] = 'c';   /* s$ becomes "abc" */
 ```
 
-Maximum length is 255. If you want a normal null‑terminated C string to work
-with, you must convert it yourself (read `s[0]`, copy `s[1..n]`, append `\0`);
-the firmware's internal `CtoM`/`MtoC` helpers are not in the CallTable.
+The maximum length is 255 bytes. `MtoC(s)` converts a string in place to a
+NUL-terminated C string. `CtoM(s)` converts it back. Work on a copy if the
+original must stay in MMBasic form.
 
 ### 1.3.4 Numeric arrays
 
@@ -247,7 +247,8 @@ These are not style preferences — break them and the blob crashes or won't bui
    For `double`, **every** operator needs a firmware call. For `long long`, only
    five do — `*`, `/`, `%`, and `<<`/`>>` by a **variable** count. Add, subtract,
    negate, compare, `&`/`|`/`^`/`~` and shifts by a **constant** all compile
-   inline and are fine as written, as is all 32‑bit integer maths.
+   inline. For 32‑bit integer division or remainder with a variable divisor,
+   use `IDiv` or `IMod`.
 
    From firmware 6.03.02b8 the five have CallTable slots of their own — `LMul`,
    `LDiv`, `LMod`, `LShl`, `LAsr`, `LLsr` (§1.5) — so 64‑bit maths no longer
@@ -276,7 +277,7 @@ These are not style preferences — break them and the blob crashes or won't bui
    lands in flash, with no firmware relocation. (Passing values in through an
    argument array is still slightly leaner when you have the choice.)
 3. **Pass a variable, not an expression**, for anything you write back (§1.2.1).
-4. **At most 10 arguments.** Bundle extras (and any state that must persist
+4. **Use at most 10 arguments for portability.** RP2350 accepts up to 16. Bundle extras (and any state that must persist
    between calls) into a parameter array.
 5. **Target stays Cortex‑M0+** so the blob runs on both chips (but see §1.5
    if it reads `g_slotrec` or `Option`).
@@ -303,8 +304,8 @@ the firmware tree so the header is found (Part 2).
 behave the same everywhere, but two of the data structures it points to do not:
 
 * A variable's record (`g_slotrec[i]` points at variable number `i`'s) holds
-  an array's dimensions (`dims[]`) as five `int`s on the RP2350 and six
-  `short`s on the RP2040, so the size of a record, and the offset of `dims`
+  an array's dimensions (`dimtbl[]`) as five `int`s on the RP2350 and six
+  `short`s on the RP2040, so the size of a record, and the offset of `dimtbl`
   and every field after it, differ between the chips.
 * The fields of the `Option` structure sit at different offsets on different
   variants (PicoMite, VGA, WEB, HDMI, …) and chips.
@@ -405,24 +406,26 @@ python armcfgen.py scale3.c --compile -n scale3 -e scale3
 ```
 
 `scale3` calls `triple`; both end up in a single CSUB block with the call between
-them resolved. The entry function (`-e scale3`) goes first.
+them resolved. `-e scale3` selects the entry point. Check that the name is
+in the list of functions found. If absent, the tool uses the first function.
 
-### E. A file of independent CSUBs (join)
+### E. A file of independent CSUBs
 
-*Join* mode emits a **separate** `CSUB … END CSUB` for each function — handy when
-you keep a library of unrelated CSUBs in one `.c`:
+To build two independent CSUBs from the same C file, compile it twice,
+once for each entry point. The linker can discard unreferenced functions.
 
 ```c
 long long sqr(long long *a){ int v=(int)*a; *a=(long long)(v*v); return 0; }
 long long neg(long long *a){ *a = -*a; return 0; }
 ```
 ```
-python armcfgen.py lib.c --compile -m join
+python armcfgen.py lib.c --compile -n sqr -e sqr
+python armcfgen.py lib.c --compile -n neg -e neg
 ```
 
 This produces a `CSUB sqr …` block and a `CSUB neg …` block, ready to paste
-individually. Functions in join mode **cannot** call each other (each is its own
-standalone blob).
+individually. If you have an ELF that already contains both independent
+functions, you can also use join mode (§2.4).
 
 ### F. Constant data — `.rodata` (merge)
 
@@ -518,7 +521,7 @@ python armcfgen.py driver.c helpers.c --compile -n driver -e main -I path\to\Pic
 The entry function must be **4‑byte aligned** — make it the first function (the
 offset word is word‑granular; the tool errors if the entry lands mid‑word).
 
-**join** — a separate `CSUB name … END CSUB` per function, each with its own
+**join** — with an ELF that already includes the functions required, a separate `CSUB name … END CSUB` per function, each with its own
 `00000000` offset; the entry symbol is dropped. Functions cannot call each other,
 and constant data is rejected.
 
@@ -780,8 +783,8 @@ string, and each returns its argument.
 
 These are the interpreter's **own** implementations of the string functions,
 so a CSUB and BASIC cannot disagree about what `MID$` means. Each takes the
-destination as its first argument and returns it; `GetTempStrMemory` (0x30)
-gives you a buffer of the right size.
+destination as its first argument and returns it. `GetTempMemory(256)`
+allocates a full-size temporary string buffer.
 
 They never call `error()`, because `error()` does a `longjmp` that would
 abandon your CSUB's stack frame. **They clamp instead**: an out-of-range
@@ -841,7 +844,8 @@ the arguments yourself if you need MMBasic's error.
 | `Option` | 0x8C | `struct option_s *` — the firmware option/settings structure; its layout depends on the variant and chip (§1.5) |
 | `g_slotrec` | 0x60 | the record of each variable number (`struct s_vartbl *[MAXVARS]`: locals first, then the globals, hashed; a free or erased slot's record has type 0 or `T_BLOCKED`); the record layout differs between RP2040 and RP2350 (§1.5). Before V7.00.00 this was the table itself (`g_vartbl`). |
 | `g_varcnt` | 0x64 | number of variables in use |
-| `Timer` | 0x9C | `unsigned long long Timer(void)` — microsecond timer |
+| `uSecTimer` | 0x9C | `unsigned long long uSecTimer(void)` — microsecond timer |
+| `gui_fcolour`, `gui_bcolour` | 0x1B0, 0x1B4 | Current foreground and background colours (`int`) |
 | `CFuncmSec` | 0x78 | vector slot for a millisecond‑tick CFunction |
 | `CFuncInt1`…`CFuncInt4` | 0xB8,0xBC,0xD0,0xD4 | vector slots for interrupt CFunctions |
 | `CSubComplete` / `Interrupt` | 0xC0 | `char` — interrupt‑in‑progress flag |

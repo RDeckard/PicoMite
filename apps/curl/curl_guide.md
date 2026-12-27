@@ -2,7 +2,10 @@
 
 curl fetches files and pages from the internet over HTTP and HTTPS, and sends forms and data to web servers. It is the same curl that is on almost every other computer, version 8.23.0, with the same options, so the examples you find on the web work here too.
 
-It runs on the PicoMitePC3 with firmware V8.00.00b5 or later. It needs the PSRAM enabled (OPTION PSRAM PIN), the Wi-Fi of the Pico 2 W or RM2 module, and OPTION WIFI set so that the PicoMite has joined your network. MM.INFO(IP ADDRESS) shows whether it has. curl is a loadable program, and the PicoMitePC3 is the build that has both loadable programs and Wi-Fi: on a build without Wi-Fi curl says so and stops.
+Use a [build with PSRAM, the application loader and Wi-Fi](../../docs/PicoMite_App_User_Guide.md#which-boards-run-them).
+These include PicoMitePC3 (V8.00.00b5 or later), PicoMitePicoCalc, WebMiteRP2350USB
+and PicoMiteHDMIUSBWEB (from V8.00.00RC7 with a USB Wi-Fi adapter).
+Set OPTION WIFI and use PRINT MM.INFO(IP ADDRESS) to check the connection.
 
 ## Installing It
 
@@ -103,7 +106,17 @@ cacert.pem goes out of date as authorities come and go. curl can fetch a new one
 RUN "B:/curl/curl.app", "-o B:/curl/cacert.new https://curl.se/ca/cacert.pem"
 ```
 
-then RENAME it over the old one when it has arrived. -k turns the checking off, for a site with a home-made certificate on your own network: never use it for anything that matters.
+Check the download before replacing your existing file. With B: selected,
+rename the old file to an unused name, then rename the new one. Keep the
+old copy until you have tested an HTTPS request.
+
+```basic
+DRIVE "B:"
+RENAME "/curl/cacert.pem" AS "/curl/cacert.bak"
+RENAME "/curl/cacert.new" AS "/curl/cacert.pem"
+```
+
+-k turns the checking off, for a site with a home-made certificate on your own network: never use it for anything that matters.
 
 ## Files on the PicoMite: file: Addresses
 

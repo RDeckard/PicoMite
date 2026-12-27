@@ -2,7 +2,7 @@
 
 ## Overview
 
-**OPTION PROFILING** counts how often each command and each subroutine or function runs, and times the subroutines and functions, so that you can see where a program spends its time. The rest of this document describes the optimisations the interpreter applies to every program by itself, with nothing to switch on, so that you know which forms of a statement are already fast.
+**OPTION PROFILING** counts how often each command and each subroutine or function runs, and on supported builds it times subroutines and functions, so that you can see where a program spends its time. The rest of this document describes the optimisations the interpreter applies to every program by itself, with nothing to switch on, so that you know which forms of a statement are already fast.
 
 Earlier versions also had a statement cache, OPTION TRACECACHE, with OPTION CACHE DEBUG and OPTION CACHE SUB. It was removed in V6.04.00: it rarely paid for itself and could make programs slower. Its one generally useful part, the DO loop fast path, is kept and is now in every build (see below). A program that still uses one of the removed OPTIONs stops at that line with the error "Invalid Option"; delete the line.
 
@@ -28,7 +28,8 @@ The replacement for the trace cache, and a far more powerful one, is **mmb2csub*
 | VGAUSBRP2350 | RP2350 | Yes | Yes |
 | WEBRP2350 | RP2350 | Yes | - |
 | PICOBTRP2350, PICOBTHRP2350 | RP2350 | Yes | Yes |
-| HDMI, HDMIUSB, HDMIWEB | RP2350 | Yes | Yes |
+| HDMI, HDMIUSB, HDMIWEB, HDMIUSBWIFI, HDMIBTH | RP2350 | Yes | Yes |
+| PC3, PICOCALC, WEBUSBRP2350 | RP2350 | Yes | Yes |
 
 The optimisations described in the rest of this document are in every build.
 
@@ -39,13 +40,15 @@ The optimisations described in the rest of this document are in every build.
 ### Syntax
 
 ```
-OPTION PROFILING ON
+OPTION PROFILING ON [, SAMPLE [, entries]]
 OPTION PROFILING OFF
 ```
 
 ### Description
 
 `OPTION PROFILING ON` allocates the per-command and per-subroutine counters. From then on every statement executed is counted against its command, and every call against its subroutine or function. `OPTION PROFILING OFF` frees the counters and stops counting.
+
+Use `OPTION PROFILING ON, SAMPLE` to include the busiest lines. The optional table size defaults to 4096 entries. Values from 256 to 65536 are rounded up to a power of two.
 
 When the program ends at an `END` statement, a `[PERF]` report is printed. It gives the elapsed time, the number of statements executed, the number of variable lookups, the 20 most executed commands and the 20 subroutines and functions with the most calls. On the builds with per-SUB times it also lists the 20 subroutines and functions with the most exclusive (self) time, with their inclusive time and time per call.
 
@@ -78,7 +81,7 @@ The report looks like this (per-SUB times build):
 
 ### Profiling Overhead
 
-`OPTION PROFILING ON` adds one counter increment per statement and a timestamp per subroutine entry and exit. The counters are allocated once. The run-time cost is typically a few percent on integer-heavy code, so the times in the report are close to, but not the same as, the times of an unprofiled run.
+`OPTION PROFILING ON` adds one counter increment per statement and, on builds with per-SUB timing, a timestamp per subroutine entry and exit. The counters are allocated once. The run-time cost is typically a few percent on integer-heavy code, so the times in the report are close to, but not the same as, the times of an unprofiled run.
 
 ---
 
@@ -97,7 +100,7 @@ What to expect:
 | Loops, array work, integer and float arithmetic | 10-35x |
 | Transcendental maths (SIN, LOG), string formatting | 3-4x |
 
-So the way to a faster program is: profile, find the one or two routines at the top of the self-time list, and convert those. See the separate manual `mmb2csub.pdf` for what the tool accepts, how to install the compiler it needs, and worked examples.
+So the way to a faster program is: profile, find the one or two routines at the top of the self-time list, and convert those. See the [mmb2csub guide](mmb2csub.md) for what the tool accepts, how to install the compiler it needs, and worked examples.
 
 ---
 

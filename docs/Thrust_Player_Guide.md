@@ -13,16 +13,17 @@ and a fuel cell waiting.*
 
 ## What you need
 
-- A PicoMite running **MODE 2** — 320 × 240, 16 colours. Any VGA or HDMI
-  build, or a 320 × 240 LCD panel that supports `FRAMEBUFFER`.
+- A 320 × 240 display with 16 colours. On VGA or HDMI select 640 × 480
+  output so `MODE 2` gives 320 × 240. A 320 × 240 LCD with `FRAMEBUFFER`
+  also works.
 - Firmware **V6.03.02b6 or later**. The sound is the BBC's own, played
   through `PLAY BBC SOUND`, which arrived in that version.
 - A keyboard. Several keys need to be *held*, so a joystick will not do.
 
 ## Loading it
 
-`Bas/thrust.bas` in the PicoMite repository. Copy it to the board and `RUN`,
-or `SAVE` it and `RUN` from flash. It is about 76 KB of BASIC, so give it a
+Copy [Bas/thrust.bas](../Bas/thrust.bas) to the board. In the destination
+folder, type `RUN "thrust.bas"`. It is about 76 KB of BASIC, so give it a
 moment to load.
 
 ## Controls
@@ -114,7 +115,7 @@ playing to them.
 
 | | |
 | --- | --- |
-| **N** | complete the mission — the only way to reach the later caves |
+| **N** | skip to the next mission without recovering the pod |
 | **P** | swap the cave under you |
 | **G** | full tank, and the pod already on the tether |
 | **S** | screenshot to `A:/thrust.bmp` |

@@ -19,7 +19,7 @@ Use this sheet during manual validation. Mark each item Pass/Fail and add notes.
 ## 2) Navigation
 
 - [ ] Up/Down, PgUp/PgDn, Home/End work.
-- [ ] Tab/Left/Right switches active panel correctly.
+- [ ] Tab toggles panels. Left and Right select their respective panels.
 - [ ] Backspace goes to parent directory.
 - [ ] Enter on directory opens directory.
 
@@ -49,18 +49,18 @@ Use this sheet during manual validation. Mark each item Pass/Fail and add notes.
 - [ ] Fast typing does not drop characters.
 - [ ] Match updates after brief debounce.
 - [ ] Backspace edits prefix.
-- [ ] Enter exits and opens selected item; Esc cancels.
+- [ ] Enter opens the selection. Esc cancels.
 
 ## 7) Filtering
 
-- [ ] F3 sets filter and list updates.
-- [ ] F4 clears filter and full list returns.
+- [ ] F9 or F sets the filter and updates the list.
+- [ ] F10 or W clears the filter and restores the full list.
 
 ## 8) Multi-Select Marks
 
 - [ ] Space toggles current mark.
-- [ ] * marks all items.
-- [ ] \ clears all marks.
+- [ ] `*` marks all items.
+- [ ] `\` clears all marks.
 - [ ] Marks render correctly after scroll/redraw.
 
 ## 9) Copy/Delete Behavior
@@ -80,8 +80,8 @@ Use this sheet during manual validation. Mark each item Pass/Fail and add notes.
 
 ## 11) Other File Operations
 
-- [ ] F9 renames selected item correctly.
-- [ ] F10 creates directory in active panel path.
+- [ ] R renames the selected item.
+- [ ] F11 or K creates a directory in the active panel.
 - [ ] D duplicates selected file/directory.
 - [ ] N creates empty file and opens editor.
 - [ ] G jumps to valid absolute/relative paths.
@@ -90,7 +90,9 @@ Use this sheet during manual validation. Mark each item Pass/Fail and add notes.
 
 - [ ] Dot entries are protected from destructive operations.
 - [ ] Destination-inside-source protection works.
-- [ ] Name collision handling is correct.
+- [ ] N on an existing file preserves its contents.
+- [ ] Copy prompts before overwriting. N skips the file and Esc stops further copies.
+- [ ] Selecting B without a card reports the problem. Verify the panel header before writing.
 - [ ] Error messages are clear and non-destructive.
 
 ## 13) Cache/Refresh Integrity
@@ -101,7 +103,9 @@ Use this sheet during manual validation. Mark each item Pass/Fail and add notes.
 
 ## 14) Editor Integration
 
-- [ ] F2/Ctrl-W opens selected file in editor.
+- [ ] F3 or L lists the selected file. F4 or E opens it in the editor.
+- [ ] F1 saves changes and returns to FM. Esc, Y and Enter discard changes.
+- [ ] F2 in the editor saves and runs a BASIC file.
 - [ ] BASIC error round-trip returns to expected editor location.
 
 ## Results Summary

@@ -41,7 +41,7 @@ tuning lives almost entirely in the **DSP bank (`&H00`)**.
   reloads its own init table**, so a live poke does *not* affect the saved JPEG.
 - To make a setting **permanent** (and to affect JPEG captures), bake it into the
   firmware register tables `OV2640_QVGA` (preview) and `OV2640_JPEG_INIT` (JPEG)
-  in `I2C.c`. Once you find values you like with `CAMERA REGISTER`, put them
+  in [io/I2C.c](../io/I2C.c). Once you find values you like with `CAMERA REGISTER`, put them
   there and rebuild.
 
 ---
@@ -279,7 +279,7 @@ If reds are still pink, raise the two saturation bytes (`0x68` → `0x78`). If t
 image is too dark, raise `0x24`/`0x25` back toward `0x30`/`0x28`.
 
 When you're happy, copy the final values into `OV2640_QVGA` and
-`OV2640_JPEG_INIT` in `I2C.c` and rebuild so they apply to every capture
+`OV2640_JPEG_INIT` in [io/I2C.c](../io/I2C.c) and rebuild so they apply to every capture
 (including JPEGs).
 
 ---

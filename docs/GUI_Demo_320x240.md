@@ -1,11 +1,10 @@
-# `gui-demo-320x240.bas` — Multi-firmware GUI demonstration
+# `gui_demo_320x240.bas` — Multi-firmware GUI demonstration
 
 ## Overview
 
-`gui-demo-320x240.bas` is a single MMBasic program that builds a fake
-"Pump Control" panel using every standard GUI widget and then accepts
-operator input from whichever device the running firmware happens to
-expose:
+[`gui_demo_320x240.bas`](../Bas/gui_demo_320x240.bas) simulates a pump
+control panel. It includes keyboard and touch handlers. The optional
+mouse setup is shown below.
 
 | Input device           | Mechanism                                                |
 | ---------------------- | -------------------------------------------------------- |
@@ -22,23 +21,28 @@ builds.
 
 ## Prerequisite
 
-`GUI` controls are an opt-in feature of MMBasic. Before running the
-demo (and only once, from the command prompt — not inside the
-program) issue:
+Save your work. At the prompt, use `OPTION LIST` to check the current
+GUI setting. If it is absent or below 50, enter the following command.
+It saves the option and restarts the board.
 
-```
+```basic
 OPTION GUI CONTROLS 50
 ```
 
-The number is the upper bound on simultaneous controls. The demo
-uses about 25 control reference numbers, so anything ≥ 25 is fine;
-fifty was chosen as a safe default for the underlying widget tables.
+The brightness control has reference number 50, so counting widgets
+alone underestimates the required setting.
+
+**Before running**, make these changes in a copy of the demo.
+
+- On an LCD such as the PicoCalc, remove `MODE 2`. Use an active display
+  of at least 320×240 pixels. Keep `MODE 2` on VGA and HDMI builds.
+- Add `DIM INTEGER held = 0` after `Dim k$`. The D and U handlers use
+  this variable and the program sets `OPTION EXPLICIT`.
 
 ## Supported firmware
 
-The demo runs unmodified on every build that defines `GUICONTROLS`.
-On builds that don't, `GUI` commands raise a syntax error and the
-program will not start — they are listed for completeness.
+The table shows which builds provide `GUICONTROLS`. Touch and mouse
+input require the corresponding hardware and configuration.
 
 | Build                                | GUI controls | Touch | Mouse                       | Keyboard      |
 | ------------------------------------ | :----------: | :---: | --------------------------- | ------------- |
@@ -60,39 +64,18 @@ program will not start — they are listed for completeness.
 A few notes that aren't obvious from the table:
 
 * "PS/2" rows are non-USB-host builds and pick up a mouse via
-  [mouse.c](../mouse.c) on the configured `MOUSE_CLOCK` /
+  [mouse.c](../input/mouse.c) on the configured `MOUSE_CLOCK` /
   `MOUSE_DATA` pins. "USB HID" rows are USB-host builds and pick up a
-  mouse through [USBKeyboard.c](../USBKeyboard.c) (`HID[1].Device_type == 2`).
+  mouse through [USBKeyboard.c](../input/USBKeyboard.c) (`HID[1].Device_type == 2`).
 * RP2040 VGA / WebMite firmware compiles the mouse driver but does
   **not** define `GUICONTROLS` — the `Ctrl[]` heap reservation is too
-  expensive for the available RAM. See [CMakeLists.txt:534-538](../CMakeLists.txt#L534-L538).
+  expensive for the available RAM. See [the build settings](../CMakeLists.txt).
 * The WEBRP2350 build *does* enable `GUICONTROLS` and *does* drive an
-  attached LCD ([CMakeLists.txt:577](../CMakeLists.txt#L577)); the
-  plain RP2040 WEB build does not.
+  attached LCD. The plain RP2040 WEB build lacks GUI controls.
 
-## How "one program runs everywhere" actually works
+## Input handling
 
-The program uses four small techniques to absorb firmware
-differences. Each is explained below.
-
-### 1. Force a known display mode on VGA / HDMI
-
-LCD builds boot with `MM.HRES = 320`, `MM.VRES = 240` already, so all
-the hard-coded pixel coordinates land in the right place. VGA and
-HDMI builds boot at a higher resolution, which would push the layout
-off the visible area.
-
-```basic
-If InStr(MM.DEVICE$, "VGA") Or InStr(MM.DEVICE$, "HDMI") Then
-  MODE 2          ' selects 320x240 on both VGA and HDMI builds
-EndIf
-```
-
-`MM.DEVICE$` is the only reliable cross-firmware identifier; the
-demo uses it as the single source of truth for "do I need to switch
-resolution?".
-
-### 2. Turn the soft cursor on, then sync it to whatever the user is using
+### 1. Keep the display and cursor in sync
 
 `GUI CURSOR ON` enables a *soft* cursor — a sprite that the firmware
 overlays on the screen by saving and restoring the pixels beneath it.
@@ -114,7 +97,10 @@ The result is that, no matter which input device the user picks up
 next — finger, mouse, or arrow keys — the cursor is already at the
 last interaction point.
 
-### 3. Try to link the cursor to a real mouse
+### 2. Optional mouse support
+
+To use a mouse, add these lines after `GUI Cursor On` and before
+`GUI Interrupt`.
 
 ```basic
 On Error Skip
@@ -125,7 +111,7 @@ GUI Cursor Link Mouse
 `GUICONTROLS`, regardless of mouse type — it is the same command for
 USB HID and PS/2. What it raises at run time is **"No mouse
 connected"** if `cursor_have_mouse()` cannot find a live mouse
-([Draw.c:1046-1059](../Draw.c#L1046-L1059)). That is the case the
+([Pointer.c](../graphics/Pointer.c)). That is the case the
 `On Error Skip` is there for: the demo wants to keep running and use
 touch / keyboard, not abort because the user didn't plug in a mouse.
 
@@ -137,7 +123,7 @@ Once linked, the soft cursor follows the physical mouse and the
 mouse's left button is dispatched through the same touch machinery
 described next.
 
-### 4. Unify all three input paths through the touch interrupt
+### 3. Unify all three input paths through the touch interrupt
 
 ```basic
 GUI Interrupt TouchDown, TouchUp
@@ -158,7 +144,7 @@ the program. There is no "if touch then... else if mouse then..." —
 every input shows up at `Touch(REF)` in `TouchDown` as the control
 the cursor was over when the click happened.
 
-### 5. Keyboard fallback loop
+### 4. Keyboard fallback loop
 
 For builds where neither touch nor mouse is available at the moment
 (a bare HDMI build with no mouse plugged in, for example), the main
@@ -182,14 +168,17 @@ the arrow keys, then `U`. MMBasic binds the click to whichever
 control was hit on `Down`, so dragging across other controls does
 not retrigger them — matching real touch and real mouse behaviour.
 
-On the way out, the loop calls `GUI Click Up` if a key chord was
-left half-finished, then `GUI Cursor Off`, so the system is left in
-a clean state for the next program.
+Release any held press with U before exiting. For automatic cleanup,
+add these lines just after `Loop`.
+
+```basic
+If held Then GUI Click Up
+GUI Cursor Off
+```
 
 ## The control set
 
-The "Pump Control" panel uses one of every widget supported by GUI
-CONTROLS:
+The panel uses these widgets.
 
 | Widget       | Purpose in this demo                                  |
 | ------------ | ----------------------------------------------------- |
@@ -223,7 +212,7 @@ The application logic lives entirely inside `TouchDown` / `TouchUp`:
 * `pb_test` (the "TEST" button) — lights the red "Alarm" LED on
   `TouchDown`, extinguishes it on `TouchUp`. This is the only control
   that uses both interrupts; everything else is a momentary action.
-* `cb_enabled` — enables or disables the four logging-related widgets
+* `cb_enabled` — enables or disables the six logging-related widgets
   with `GUI Restore` / `GUI Disable`. Disabled widgets are drawn dim
   and ignore further input.
 * `sb_bright` — feeds its value (10–100 in steps of 10) straight to
@@ -273,6 +262,6 @@ firmware build it has historically been tested on.
   interrupt, the existing handlers will pick it up.
 * **Run on a different resolution**: change the four section anchors
   (the column-x positions 5, 115, 210 and the LED column at 125), or
-  move the `MODE 2` guard to select a larger mode and re-flow the
+  select a larger video mode and re-flow the
   layout. The compatibility scaffolding is independent of the
   layout numbers.

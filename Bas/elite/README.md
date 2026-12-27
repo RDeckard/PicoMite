@@ -79,9 +79,9 @@ On a board with PSRAM (the PicoComputer 3 has it) every `RUN` loads the
 library into RAM slot 5 and starts again by itself - the first time takes a
 second or two, after that the slot still holds it and the start is immediate -
 and the flash library is never touched, so whatever you keep there stays.
-Without PSRAM the first `RUN` installs the library in flash instead, and every
-run after that finds it already matches. Nothing else to do: the program's
-first line is `LIBRARY LOAD`, so it looks after its own library.
+Without PSRAM the first `RUN` installs the library in flash. Back up any
+existing library before agreeing to replace it. Later runs reuse the library
+while the file still matches.
 
 ## Starting
 
@@ -119,7 +119,7 @@ get a game of your own.
 | `G` | galactic hyperdrive, if one is fitted |
 | `Tab` | energy bomb |
 | `Esc` | escape pod if one is fitted, otherwise back to the title |
-| `P` | pause; `D` while paused writes the screen to the card |
+| `P` | pause; `D` while paused writes the screen beside the program |
 | `F1` `F2` `F3` `F4` | fore, aft, left, right views |
 
 On either chart, `F` asks for a system name and moves the cursor to it, and
@@ -180,7 +180,7 @@ your money will cover and what the hold will take - and refuses a digit that
 would take you past it, rather than accepting the number and quietly trimming
 it. `Escape` backs out without trading.
 
-Saving writes `A:/cmdr.txt`, which is plain text and one value to a line.
+Saving replaces `cmdr.txt` beside the program. Keep a copy to preserve a previous commander. The file is plain text, one value per line.
 
 ## Making a living
 
@@ -459,7 +459,7 @@ much spare and a great deal more:
   two fat slow ships in the hangar are for. Neither carries a laser, so the
   aggression the original hands them only means they come over for a look.
 - **A screenshot key.** Press `P` to pause, then `D`, and the frame is written
-  to the card as `SCREEN1.BMP`, `SCREEN2.BMP` and so on - which is what CTRL-D
+  beside the program as `SCREEN1.BMP`, `SCREEN2.BMP` and so on - which is what CTRL-D
   does there.
 
 - **Its ships.** The cassette game has twelve designs; seventeen more are here,

@@ -21,33 +21,35 @@ The SD file takes precedence for all topics. Remove or rename it to use the
 reference on A: again. If neither file is available, HELP reports
 `No B:/PicoMite/help.txt or A:/help.txt`.
 
-To put it on A::
+Choose a file from this repository and name the installed copy `help.txt`.
+All three versions cover the same topics.
 
-```basic
-' from an SD card
-COPY "B:/help.txt" TO "A:/help.txt"
-```
-
-or send it over the serial link with `XMODEM RECEIVE "A:/help.txt"`, or, on a
-WiFi build with TFTP enabled, push it from a PC with any TFTP client.
-
-Check the room you have first — the full reference file is about 570 KB:
-
-```basic
-PRINT MM.INFO(DISK SIZE), MM.INFO$(FREE SPACE)
-```
-
-Three files are supplied, all with the same 1151 topics. Copy whichever one fits
-and rename it to `help.txt` on the drive:
-
-| File | Size | What each topic gives you |
+| File | Approximate size | Contents |
 |---|---|---|
-| `help.txt` | 569 KB | the full description from the manual |
-| `helpmin.txt` | 250 KB | the syntax and a one or two sentence summary |
-| `helptiny.txt` | 108 KB | the syntax only |
+| [help.txt](help.txt) | 645 KiB | Full descriptions and examples |
+| [helpmin.txt](helpmin.txt) | 280 KiB | Syntax and short summaries |
+| [helptiny.txt](helptiny.txt) | 110 KiB | Mainly syntax |
 
-`helptiny.txt` is the one to use if you mostly want reminding of an argument
-order and have the manual to hand for everything else.
+On a PicoCalc, create the `PicoMite` folder at the root of the SD card
+and put the file there. Back up any existing help file first.
+
+For a copy that works without the card, check the free bytes on `A:`.
+Leave space for your programs and [editor drafts](FM_User_Manual.md#picocalc-drafts).
+With the SD file in place, use
+
+```basic
+DRIVE "A:"
+PRINT MM.INFO(FREE SPACE)
+```
+
+If the file fits and you want to install it on `A:`, use
+
+```basic
+COPY "B:/PicoMite/help.txt" TO "A:/help.txt"
+```
+
+You can also send the file over the serial link with `XMODEM RECEIVE "A:/help.txt"`
+or use TFTP on a WiFi build with TFTP enabled.
 
 ## Using HELP
 
@@ -60,7 +62,7 @@ HELP MM.INFO(OPTION)
 Quotes are not needed: everything after `HELP ` on the line is taken as the
 name, spaces included.
 
-The name must match a topic **exactly** — so the wildcards are how you explore:
+The name must match a topic **exactly**. Use wildcards to explore.
 
 | You type | You get |
 |---|---|
@@ -104,8 +106,9 @@ normal and the reference file accepts it.
 2. **Keep lines under 250 characters.** The reader has a fixed 256-byte line
    buffer. Long paragraphs are fine — just break them across lines and let the
    firmware re-wrap them.
-3. **7-bit ASCII only.** The console strips the top bit, so curly quotes,
-   en-dashes and accented characters will not survive. Use `'`, `"` and `-`.
+3. **Use 7-bit ASCII for topic names.** Body text may also use CP437
+   box-drawing bytes `0xB3` through `0xDA`. Avoid UTF-8 punctuation and
+   backticks (displayed as a degree sign).
 4. **No trailing spaces on a `~` line.** `~PIXEL ` is a different name from
    `~PIXEL` and nobody will ever type it.
 5. **A body line must not start with `~`.** It would be taken as the start of
@@ -134,21 +137,21 @@ best. Anything longer belongs in the User Manual, which the topic can point at.
 
 ## Regenerating the supplied file
 
-The reference file is generated from the User Manual and from the supplementary
-manuals (SPRITE, TILEMAP, RAY, FRAME, STEPPER, STRUCT, DRAW3D and the GUI
-controls, whose entries the User Manual delegates to a separate PDF), so that
-they cannot drift apart:
+[The generator](../tools/gen_help.py) combines the Word user manual,
+supplementary guides and hand-written topics such as `CPU BOOTLOADER`.
+Use Python 3 with `python-docx` installed. From the repository root, run
 
 ```
 python tools/gen_help.py            # docs/help.txt      - full text
 python tools/gen_help.py --short    # docs/helpmin.txt   - syntax + summary
 python tools/gen_help.py --tiny     # docs/helptiny.txt  - syntax only
 python tools/help_lint.py docs/help.txt
+python tools/help_lint.py docs/helpmin.txt
+python tools/help_lint.py docs/helptiny.txt
 ```
 
-`tools/help_lint.py` applies every rule above using a transcription of the
-firmware's own reader, so if it passes, the firmware will read the file the way
-you expect. It will also show you what a search would print, without a board:
+The [checker](../tools/help_lint.py) expects CRLF for compatibility.
+It also lets you preview a search without a board.
 
 ```
 python tools/help_lint.py docs/help.txt --lookup "MATH*"

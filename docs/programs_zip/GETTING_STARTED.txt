@@ -1,15 +1,21 @@
 Getting started with the programs for the PicoMite
 ==================================================
 
-1. Format an SD card on your PC as FAT32. It can be up to 32 GB.
+These .app programs require an RP2350 build with the application loader
+and PSRAM enabled. On a PicoCalc that means PicoMitePicoCalc on the
+16 MB module with PSRAM. See README.txt for the supported builds.
 
-2. Unzip this file onto the card, straight to its root, so that the card has
-   the folders B:/Doom, B:/nes and so on.
+1. Use a FAT32 card (up to 32 GB). Back up your files first. Format only
+   a spare card if necessary. Formatting erases its contents.
+
+2. Extract the archive on your computer. Copy the folders you need to
+   the card's root, for example B:/nes. Keep your existing saves.
 
 3. Put the card in your Pico Computer 3, PicoCalc or other board, and switch
    it on. It needs firmware V8.00.00RC7.
 
-4. Set up your network. At the prompt type:
+4. For Wi-Fi builds, set up your network. Otherwise skip steps 4 and 5.
+   At the prompt type
 
      OPTION WIFI "your network", "its password"
 
@@ -19,7 +25,8 @@ Getting started with the programs for the PicoMite
 
    shows an address when it has joined.
 
-5. Type:
+5. For the optional downloads, copy roms.bas and the curl folder to the
+   card's root too. Check which files you may use, then type
 
      RUN "B:/roms.bas"
 
@@ -33,8 +40,6 @@ That is all. Now start a program from its folder:
 
 On a board with HDMI most of them need OPTION RESOLUTION 640x480, and for
 their sound OPTION AUDIO.
-
-No WiFi? Leave out steps 4 and 5. Most of the programs need nothing more.
 
 README.txt has a few lines on every program, and the App User Guide
 (PicoMite_App_User_Guide.pdf, in the supplementary manuals zip posted with

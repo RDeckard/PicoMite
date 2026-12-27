@@ -1012,8 +1012,9 @@ Indexes of every topic in this file:
     HELP COMMANDS     HELP FUNCTIONS    HELP OPTIONS
     HELP VARIABLES    HELP OBSOLETE
 
-This file is generated from the PicoMite User Manual, which carries the full
-description of every entry along with the tutorial chapters.\
+On Pico 1 and Pico 2 W with this PicoCalc fork:
+    HELP CPU BOOTLOADER    Return to the SD menu
+    HELP CPU POWEROFF      Shutdown and editor drafts\
 """
 
 PREAMBLE_TINY = """\
@@ -1024,8 +1025,7 @@ or variable name - quotes are not needed:
     HELP MATH FFT
     HELP MM.INFO(OPTION)
 
-This file carries the syntax of every entry and nothing else.  The PicoMite
-User Manual describes what each one does.
+For descriptions and examples, use the full help.txt file.
 
 The name must match a topic exactly, so use the wildcards to explore:
 
@@ -1069,25 +1069,29 @@ PICOCALC ONLY
 Opens the SD menu once with a compatible UF2 Loader. Save your work and
 close all files first. The Pico restarts and variables are lost.
 
-Leave the SD card in place. PicoMite checks B:/BOOT2040.UF2 on Pico 1 or
-B:/BOOT2350.UF2 on Pico 2 W and saves the display setting. If a check fails,
-correct the problem and try again from BASIC.
+Use CPU BOOTLOADER at the prompt or in a program. Keep the FAT32 card
+inserted. PicoMite checks B:/BOOT2040.UF2 on Pico 1 or B:/BOOT2350.UF2
+on Pico 2 W and saves the display setting. If a check fails, correct
+the problem and try again.
+
+Run starts the installed OS. Select a UF2 to review a change. Opening
+the menu alone does not back up A:.
 
 For USB BOOTSEL use UPDATE FIRMWARE."""),
     "CPU POWEROFF": ("COMMAND", ["CPU POWEROFF"], """\
 PICOCALC ONLY
-Shuts down the PicoCalc and discards unsaved work. Save your work
-and close all files before using this command.
+Shuts down the PicoCalc. Save your work and close all files first.
 
-With BIOS RD4, hold ON/OFF until Powering off... appears, then release.
-In standby, a successful shutdown leaves the display dark. An older
-controller can cut power immediately.
+With a compatible BIOS (RD4 or RD7), hold ON/OFF to request shutdown.
+Release the button as soon as shutdown starts. In standby the screen
+stays dark. A prolonged press can force a power cut. An older controller
+can cut power immediately.
 
 The editor keeps a separate draft on A: after two idle seconds, before
 standby and on a shutdown request. At the next boot it reopens the text
 and cursor without running BASIC. F1 saves. If the original changed,
-enter a new absolute name such as A:/COPY.BAS. Esc then Y and Enter
-discards the draft. The running program and its variables are not saved.
+enter a new, unused path such as A:/COPY.BAS. To discard the draft,
+press Esc, then Y and Enter. The running program and its variables are not saved.
 
 If saving fails, press Esc to return to work, then F1 to save. Only when
 offered in the warning, release all keys, wait half a second, then tap
@@ -1101,8 +1105,8 @@ PICOCALC ONLY
 Pauses your session. Tap ON/OFF to resume with
 unsaved edits intact.
 
-You can also tap ON/OFF to enter standby. A program resumes at the next
-statement.
+Tap ON/OFF at the prompt, in EDIT or in FM to enter standby. In a
+program, CPU STANDBY resumes at the next statement.
 
 Standby still uses battery power. Save your work before a long break.
 Use OPTION AUTOSLEEP for automatic standby."""),

@@ -4,13 +4,14 @@ This doc is for anyone you share the VSIX with. It covers install, setup, and ba
 
 ## 1) Install the VSIX
 - In VS Code: **Ctrl+Shift+P** → “Extensions: Install from VSIX…” → select `mmbasic-support-<version>.vsix`.
-- Or terminal: `code --install-extension mmbasic-support-<version>.vsix`.
+- In a terminal, run `code --install-extension` followed by the path to your VSIX file.
 
 ## 2) Select language & theme (one-time)
 - Language mode: click the status bar language indicator → choose **MMBasic** (or Command Palette → “Change Language Mode” → MMBasic).
 - Color theme: **Ctrl+K Ctrl+T** → choose **MMBasic Editor**.
 
 ## 3) Upload shortcut
+- Save the program in the PicoMite's memory first and return to the BASIC prompt. Uploading uses `AUTOSAVE` and replaces that program.
 - Focus an MMBasic file and press **Ctrl+Alt+U** (Windows/Linux) or **Cmd+Alt+U** (macOS) to run “MMBasic: Send To PicoMite”.
 - Pick your serial port (e.g., COM3). Adjust in Settings if needed:
   - `mmbasicUploader.baud` (default 115200)
@@ -29,5 +30,5 @@ This doc is for anyone you share the VSIX with. It covers install, setup, and ba
 1) Install from VSIX
 2) Set language: MMBasic
 3) Set theme: MMBasic Editor
-4) Upload: Ctrl+Alt+U (Cmd+Alt+U on macOS)
+4) Save the board's program, then upload with Ctrl+Alt+U (Cmd+Alt+U on macOS)
 5) Console: “MMBasic: Open Console”

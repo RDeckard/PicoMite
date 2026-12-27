@@ -465,7 +465,7 @@ Struct Sort people().name, 4
 
 ## Extracting Structure Members to Arrays
 
-Use the `STRUCT EXTRACT` command to copy a single member from each element of a structure array into a simple contiguous array. This is essential when you need to use structure data with commands that expect arrays with fixed 8-byte stride (such as `LINE PLOT`, `MATH SCALE`, etc.).
+Use the `STRUCT EXTRACT` command to copy a single member from each element of a structure array into a simple contiguous array. Use this for commands that require contiguous data. `LINE PLOT` and `MATH SCALE` also accept a member directly.
 
 ```basic
 Struct Extract structarray().membername, destarray()
@@ -738,7 +738,7 @@ Dim readings(200) As DataPoint
 ' ... populate readings with sensor data ...
 
 ' Plot the values as a connected line graph
-LINE PLOT readings().value, 1, RGB(GREEN)
+LINE PLOT readings().value,,,,,, RGB(GREEN)
 ```
 
 **Drawing boxes from a rectangle structure:**
@@ -889,12 +889,12 @@ The following MATH commands support structure member array syntax:
 
 | Function | Description |
 |----------|-------------|
-| `MATH(MAX(a()))` | Find maximum value |
-| `MATH(MAX(a(), idx%))` | Find maximum and its index |
-| `MATH(MIN(a()))` | Find minimum value |
-| `MATH(MIN(a(), idx%))` | Find minimum and its index |
-| `MATH(MEAN(a()))` | Calculate arithmetic mean |
-| `MATH(SUM(a()))` | Calculate sum of all elements |
+| `MATH(MAX a())` | Find maximum value |
+| `MATH(MAX a(), idx%)` | Find maximum and its index |
+| `MATH(MIN a())` | Find minimum value |
+| `MATH(MIN a(), idx%)` | Find minimum and its index |
+| `MATH(MEAN a())` | Calculate arithmetic mean |
+| `MATH(SUM a())` | Calculate sum of all elements |
 
 #### Coordinate and Data Transformations
 
@@ -910,7 +910,7 @@ Use the standard structure member array syntax with empty parentheses:
 
 ```basic
 MATH command structarray().member, ...
-result = MATH(function(structarray().member))
+result = MATH(function structarray().member)
 ```
 
 ### How It Works
@@ -1016,17 +1016,17 @@ Type SensorReading
   humidity As FLOAT
 End Type
 
-Dim readings(144) As SensorReading
+Dim readings(143) As SensorReading    ' 144 samples with OPTION BASE 0
 ' ... populate with 24 hours of readings (every 10 min) ...
 
 ' Find temperature statistics
 Dim maxTemp!, minTemp!, avgTemp!, sumTemp!
 Dim maxIdx%, minIdx%
 
-maxTemp! = MATH(MAX(readings().temperature, maxIdx%))
-minTemp! = MATH(MIN(readings().temperature, minIdx%))
-avgTemp! = MATH(MEAN(readings().temperature))
-sumTemp! = MATH(SUM(readings().temperature))
+maxTemp! = MATH(MAX readings().temperature, maxIdx%)
+minTemp! = MATH(MIN readings().temperature, minIdx%)
+avgTemp! = MATH(MEAN readings().temperature)
+sumTemp! = MATH(SUM readings().temperature)
 
 Print "Max temperature: "; maxTemp!; " at reading "; maxIdx%
 Print "Min temperature: "; minTemp!; " at reading "; minIdx%
@@ -1046,6 +1046,7 @@ Dim shape(20) As Point
 ' ... define a shape's vertices ...
 
 ' Rotate all points 45 degrees around point (100, 100)
+OPTION ANGLE DEGREES
 MATH V_ROTATE 100, 100, 45, shape().x, shape().y, shape().x, shape().y
 
 ' Draw the rotated shape
@@ -1058,6 +1059,7 @@ Dim original(20) As Point
 Dim rotated(20) As Point
 
 ' Preserve original, store rotated in new array
+OPTION ANGLE DEGREES
 MATH V_ROTATE 0, 0, 90, original().x, original().y, rotated().x, rotated().y
 ```
 
@@ -1127,8 +1129,8 @@ MATH C_MUL idata().a, idata().b, idata().result
 
 ' Integer statistics
 Dim maxVal%, minVal%, idx%
-maxVal% = MATH(MAX(idata().a, idx%))
-minVal% = MATH(MIN(idata().b))
+maxVal% = MATH(MAX idata().a, idx%)
+minVal% = MATH(MIN idata().b)
 ```
 
 ### MATH Commands NOT Supporting Structures
@@ -1178,9 +1180,9 @@ MATH ADD readings().calibrated, calibration_offset!, readings().calibrated
 
 ' Get statistics on calibrated data
 Dim maxVal!, minVal!, avgVal!, maxIdx%, minIdx%
-maxVal! = MATH(MAX(readings().calibrated, maxIdx%))
-minVal! = MATH(MIN(readings().calibrated, minIdx%))
-avgVal! = MATH(MEAN(readings().calibrated))
+maxVal! = MATH(MAX readings().calibrated, maxIdx%)
+minVal! = MATH(MIN readings().calibrated, minIdx%)
+avgVal! = MATH(MEAN readings().calibrated)
 
 Print "Calibrated data statistics:"
 Print "  Max: "; maxVal!; " at sample "; maxIdx%
@@ -1192,7 +1194,7 @@ MATH WINDOW readings().calibrated, 0, 200, readings().normalized
 
 ' Plot the normalized data
 CLS
-LINE PLOT readings().normalized, 1, RGB(GREEN)
+LINE PLOT readings().normalized,,,,,, RGB(GREEN)
 ```
 
 ## Using Structure Arrays with ARRAY Commands
@@ -1435,6 +1437,7 @@ When called with 2 or 3 arguments (value and optional start), performs an exact 
 Type Person
   age As INTEGER
   name As STRING
+  height As FLOAT
 End Type
 
 Dim people(10) As Person
@@ -1841,7 +1844,7 @@ Struct Save #filenumber, array()
 Struct Save #filenumber, array(index)
 ```
 
-The file must be opened before using `STRUCT SAVE`. You manage the file opening and closing.
+Open the file before `STRUCT SAVE` and close it afterwards. The file holds raw bytes without type or dimension metadata. Use the same layout when loading.
 
 **Syntax options for arrays:**
 - `array()` - Saves the entire array
@@ -2128,8 +2131,13 @@ Counter    ' Prints: Call count: 3  Total: 30
 You can also create static arrays of structures:
 
 ```basic
+Type Reading
+  temperature As FLOAT
+  humidity As FLOAT
+End Type
+
 Sub RecordReading(temp!, humidity!)
-  Static readings(100) As SensorData
+  Static readings(100) As Reading
   Static idx% = 0
   
   readings(idx%).temperature = temp!
@@ -2145,10 +2153,16 @@ End Sub
 Static structures can be initialized. The initialization only occurs on the first call:
 
 ```basic
-Sub GetConfig() As Config
+Type Config
+  width As INTEGER
+  height As INTEGER
+  name As STRING
+End Type
+
+Function GetConfig() As Config
   Static cfg As Config = (100, 200, "default")
   GetConfig = cfg
-End Sub
+End Function
 ```
 
 ### Function Returning Static Structure
@@ -2537,10 +2551,10 @@ Vertical: (50,0) to (50,100)
 | `MATH V_ROTATE cx,cy,ang,x().m,y().m,ox().m,oy().m` | Rotate coordinates |
 | `MATH WINDOW a().m, lo, hi, b().m` | Normalize to range [lo, hi] |
 | `MATH CLAMP a().m, lo, hi, b().m` | Limit each element to [lo, hi] |
-| `MATH(MAX(a().m [,idx%]))` | Maximum value (and optional index) |
-| `MATH(MIN(a().m [,idx%]))` | Minimum value (and optional index) |
-| `MATH(MEAN(a().m))` | Arithmetic mean |
-| `MATH(SUM(a().m))` | Sum of all elements |
+| `MATH(MAX a().m [,idx%])` | Maximum value (and optional index) |
+| `MATH(MIN a().m [,idx%])` | Minimum value (and optional index) |
+| `MATH(MEAN a().m)` | Arithmetic mean |
+| `MATH(SUM a().m)` | Sum of all elements |
 
 ### ARRAY Commands Supporting Structures
 

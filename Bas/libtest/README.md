@@ -21,14 +21,19 @@ is live, not merely resident.
 
 ## Running it
 
-    set PC3_PORT=COM17
-    python runtest.py                  the correctness test, about a minute
-    python runtest.py --bulk           that, then fill both halves
-    python runtest.py --bulk-only --kb=132
+Use a dedicated test board. The driver replaces the program, deletes
+the flash library and erases slot 1. Back up your work before starting.
+It also writes files on A:. From this directory in Windows Command Prompt,
+substitute the port of the test board for COM17.
 
-`runtest.py` drives the board over the serial console using `elite_tools/pc3.py`.
-It leaves the library installed and slot 1 holding a copy of the program;
-`LIBRARY DELETE` and `FLASH ERASE 1` put things back.
+```bat
+set PC3_PORT=COM17
+python runtest.py
+```
+
+Add `--bulk` to include the size test or `--bulk-only --kb=132` to run
+that test alone. Afterward, `LIBRARY DELETE` and `FLASH ERASE 1` remove
+the test data. Recover your own data from your backup.
 
 ## The files
 
@@ -55,8 +60,8 @@ It leaves the library installed and slot 1 holding a copy of the program;
 - **A library SUB can call back into a SUB the program defines.** One table,
   both ways.
 - **The library survives everything the program does.** `NEW`, `FLASH SAVE`,
-  `FLASH LOAD` and power-off all leave it alone; only `LIBRARY SAVE` and
-  `LIBRARY DELETE` change it.
+  `FLASH LOAD` and power-off all leave it alone; `LIBRARY LOAD`, `LIBRARY SAVE` and
+  `LIBRARY DELETE` can change it.
 - **`FLASH SAVE` / `FLASH LOAD` snapshot the program only.** So the pattern is:
   write the library once, then snapshot and restore programs against it.
 
@@ -99,7 +104,7 @@ crunched size.
 
 ## What this means for the Elite port
 
-Elite is currently 95 KB in one program, of a 144 KB ceiling, and the ceiling
+In the original measurements Elite was 95 KB in one program, of a 144 KB ceiling, and the ceiling
 is the reason the disc version's extra ships and the extended token table have
 been left out. Moving the parts that never change into a library - the ship
 blueprints in `data/ships.bas`, the constants and globals of `00_main.bas`, and
@@ -181,7 +186,7 @@ variable slots**, and a `CONST` costs exactly one, the same as a `DIM` -
 measured on the board, both probes stopped at 478. Chaining does **not** relieve
 this, because the whole point is that globals are shared.
 
-Elite as it stands uses 230 DIMmed globals and 144 constants: **374 of 480**,
+The version of Elite measured here used 230 DIMmed globals and 144 constants: **374 of 480**,
 with 91 K of 144 K program memory used. The global table is 78% full and the
 program memory 63% full, so on the present course the table runs out first.
 

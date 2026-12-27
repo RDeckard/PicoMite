@@ -2,7 +2,7 @@
 
 Working directory for the MMBasic port of Exile (Peter Irvin and Jeremy Smith,
 Superior Software, 1988). The design review is `docs/Exile_Port_Design_Review.html`;
-the game will live in `Bas/exile/`.
+the game harness is in `Bas/exile/`. Back up your files, program, library and flash slots before running the board tests. The test scripts can replace them without prompting.
 
 ## The listing is not vendored here
 
@@ -195,17 +195,10 @@ without erasing whenever no library is *registered* (`core/MM_Misc.c`), and both
 `LIBRARY LIST` and `FLASH LIST 3` print nothing for a CSUB-only library, so
 everything looks empty while `FLASH LIST` says otherwise. `FLASH ERASE 3`.
 
-## What is still missing
+## Sound and particles
 
-Sound, and nothing else. Every object type, every tile routine, every one of
-the player's actions and every fault the kernel could raise for an unmodelled
-path is closed; the remaining faults are unreachable. The game plays forty-
-eight sounds from forty-eight places, each with four bytes of parameters
-following the call, and forty of those places are inner labels rather than
-whole routines, so each needs putting in the transcription by hand. On top of
-that the envelopes cannot be expressed with `PLAY BBC ENVELOPE` and have to be
-stepped from the game's own tables, which `Testfiles/ExileTeleportSound.bas`
-already shows how to do.
+The port now plays the sound effects. See [Exile's sounds](../../docs/Exile_Sounds.md)
+for how to check the effects in the game.
 
 Particles are the one part that is close rather than exact. About half the
 ticks are identical to the game's and the rest differ by a few fractions of a

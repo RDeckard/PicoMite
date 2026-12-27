@@ -2,7 +2,8 @@ GIT: GitHub from the PicoMite
 =============================
 
 This folder is for MMBasic's GIT command, in the PicoMitePC3, PicoMitePicoCalc and
-WebMiteRP2350USB firmware from 8.00.00RC6. GIT keeps a folder of the card in step with a
+WebMiteRP2350USB firmware from 8.00.00RC6 and PicoMiteHDMIUSBWEB from 8.00.00RC7.
+GIT keeps a folder of the card in step with a
 repository on GitHub. Copy the folder to the A: drive as A:/git. The User Manual's section on
 GIT, and the App User Guide's chapter, say how to set it all up.
 
@@ -10,7 +11,8 @@ GIT, and the App User Guide's chapter, say how to set it all up.
   cacert.pem   the root certificates GitHub's identity is checked against (Mozilla's, from
                curl's bundle: Mozilla Public License 2.0)
 
-Setting up, once:
+Public repositories can be cloned without a token. For read-only access to a
+public repository, go directly to step 4. To push your work, set up a token first.
   1. Make a GitHub account and a repository at github.com.
   2. Make a fine-grained access token: your picture > Settings > Developer settings >
      Personal access tokens > Fine-grained tokens > Generate new token. Repository access:
@@ -24,9 +26,9 @@ Setting up, once:
      PicoComputer 3, OPTION RTC AUTO ENABLE keeps it, or WEB NTP sets it.
 
 Then:
-  CHDIR "B:/"
+  DRIVE "B:" : CHDIR "/"
   GIT CLONE "yourname/yourrepo"      the repository into B:/yourrepo
-  CHDIR "B:/yourrepo"
+  CHDIR "/yourrepo"
   GIT STATUS                         what has changed
   GIT PUSH "what I did"              the changes sent to GitHub as one commit
   GIT PULL                           changes made elsewhere brought in

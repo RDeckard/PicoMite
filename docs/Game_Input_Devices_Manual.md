@@ -104,14 +104,14 @@ The modifier bitmask reports which modifier keys are currently held. USB and PS2
 
 | Bit | Value | Modifier |
 |-----|-------|----------|
-| 0 | 1 | Left Ctrl |
-| 1 | 2 | Left Shift |
-| 2 | 4 | Left Alt |
-| 3 | 8 | Left GUI (Windows key) |
-| 4 | 16 | Right Ctrl |
-| 5 | 32 | Right Shift |
-| 6 | 64 | Right Alt |
-| 7 | 128 | Right GUI |
+| 0 | 1 | Left Alt |
+| 1 | 2 | Left Ctrl |
+| 2 | 4 | Left GUI (Windows key) |
+| 3 | 8 | Left Shift |
+| 4 | 16 | Right Alt |
+| 5 | 32 | Right Ctrl |
+| 6 | 64 | Right GUI |
+| 7 | 128 | Right Shift |
 
 **PS2 Keyboard Modifiers:**
 
@@ -176,7 +176,7 @@ DO
   n = KEYDOWN(0)
   mods = KEYDOWN(7)
   speed = 1
-  IF mods AND 2 THEN speed = 3   ' Left Shift held = run
+  IF mods AND 8 THEN speed = 3   ' Left Shift held = run
   dx = 0 : dy = 0
   FOR i = 1 TO n
     k = KEYDOWN(i)
@@ -332,6 +332,7 @@ USB gamepads provide the richest input for game development — analog sticks, t
 | PS3 (DualShock 3) | 129 | Sony DualShock 3 |
 | Generic (SNES-style) | 130 | Various USB gamepads (7 pre-configured, more via CONFIGURE) |
 | Xbox-style | 131 | EasySMX and similar |
+| Switch Pro | 135 | Nintendo Switch Pro Controller |
 
 ### USB HID Channels
 
@@ -348,27 +349,27 @@ The `DEVICE()` function reads all gamepad data.
 
 **Syntax:**
 ```
-value = DEVICE(GAMEPAD n, parameter$)
+value = DEVICE(GAMEPAD n, parameter)
 ```
 
-Where `n` is the channel number (1–4) and `parameter$` is one of:
+Use a channel number `n` from 1 to 4 and a keyword without quotation marks, for example `DEVICE(GAMEPAD 3, B)`.
 
 | Parameter | Returns | Range | Description |
 |-----------|---------|-------|-------------|
-| "LX" | Integer | 0–255 | Left stick X axis (128 = centre) |
-| "LY" | Integer | 0–255 | Left stick Y axis (128 = centre) |
-| "RX" | Integer | 0–255 | Right stick X axis (128 = centre) |
-| "RY" | Integer | 0–255 | Right stick Y axis (128 = centre) |
-| "L" | Integer | 0–255 | Left analog trigger pressure |
-| "R" | Integer | 0–255 | Right analog trigger pressure |
-| "B" | Integer | 0–65535 | Button bitmap (16-bit) |
-| "T" | Integer | 128–131 | Controller type code |
-| "GX" | Integer | int16 | Gyroscope X (PS4 only) |
-| "GY" | Integer | int16 | Gyroscope Y (PS4 only) |
-| "GZ" | Integer | int16 | Gyroscope Z (PS4 only) |
-| "AX" | Integer | int16 | Accelerometer X (PS4 only) |
-| "AY" | Integer | int16 | Accelerometer Y (PS4 only) |
-| "AZ" | Integer | int16 | Accelerometer Z (PS4 only) |
+| `LX` | Integer | 0–255 | Left stick X axis (128 = centre) |
+| `LY` | Integer | 0–255 | Left stick Y axis (128 = centre) |
+| `RX` | Integer | 0–255 | Right stick X axis (128 = centre) |
+| `RY` | Integer | 0–255 | Right stick Y axis (128 = centre) |
+| `L` | Integer | 0–255 | Left analog trigger pressure |
+| `R` | Integer | 0–255 | Right analog trigger pressure |
+| `B` | Integer | 0–65535 | Button bitmap (16-bit) |
+| `T` | Integer | 128–131, 135 | Controller type code |
+| `GX` | Integer | int16 | Gyroscope X (PS4 only) |
+| `GY` | Integer | int16 | Gyroscope Y (PS4 only) |
+| `GZ` | Integer | int16 | Gyroscope Z (PS4 only) |
+| `AX` | Integer | int16 | Accelerometer X (PS4 only) |
+| `AY` | Integer | int16 | Accelerometer Y (PS4 only) |
+| `AZ` | Integer | int16 | Accelerometer Z (PS4 only) |
 | "RAW" | String | bytes | Raw HID report data |
 
 **Notes:**
@@ -378,7 +379,7 @@ Where `n` is the channel number (1–4) and `parameter$` is one of:
 
 ### Button Bitmap
 
-The button bitmap returned by `DEVICE(GAMEPAD n, "B")` has these bit positions:
+The button bitmap returned by `DEVICE(GAMEPAD n, B)` has these bit positions:
 
 | Bit | Value | Button | PS4 | Xbox |
 |-----|-------|--------|-----|------|
@@ -405,9 +406,9 @@ PS4 d-pad uses a hat field internally — diagonal directions (e.g., Up+Right) s
 ```
 ch = 3   ' gamepad on channel 3
 DO
-  buttons = DEVICE(GAMEPAD ch, "B")
-  lx = DEVICE(GAMEPAD ch, "LX")
-  ly = DEVICE(GAMEPAD ch, "LY")
+  buttons = DEVICE(GAMEPAD ch, B)
+  lx = DEVICE(GAMEPAD ch, LX)
+  ly = DEVICE(GAMEPAD ch, LY)
 
   ' Check d-pad
   IF buttons AND 128 THEN dy = -1  ' Up
@@ -456,7 +457,7 @@ GAMEPAD INTERRUPT DISABLE n
 GAMEPAD INTERRUPT ENABLE 3, DpadHandler, 480
 
 SUB DpadHandler
-  LOCAL b = DEVICE(GAMEPAD 3, "B")
+  LOCAL b = DEVICE(GAMEPAD 3, B)
   IF b AND 128 THEN PRINT "Up"
   IF b AND 32 THEN PRINT "Down"
   IF b AND 256 THEN PRINT "Left"
@@ -502,12 +503,12 @@ GAMEPAD COLOUR 3, RGB(0, 0, 0)      ' off
 PS4 controllers have a 3-axis gyroscope and accelerometer:
 
 ```
-gx = DEVICE(GAMEPAD 3, "GX")  ' gyroscope X (int16)
-gy = DEVICE(GAMEPAD 3, "GY")  ' gyroscope Y
-gz = DEVICE(GAMEPAD 3, "GZ")  ' gyroscope Z
-ax = DEVICE(GAMEPAD 3, "AX")  ' accelerometer X (int16)
-ay = DEVICE(GAMEPAD 3, "AY")  ' accelerometer Y
-az = DEVICE(GAMEPAD 3, "AZ")  ' accelerometer Z
+gx = DEVICE(GAMEPAD 3, GX)  ' gyroscope X (int16)
+gy = DEVICE(GAMEPAD 3, GY)  ' gyroscope Y
+gz = DEVICE(GAMEPAD 3, GZ)  ' gyroscope Z
+ax = DEVICE(GAMEPAD 3, AX)  ' accelerometer X (int16)
+ay = DEVICE(GAMEPAD 3, AY)  ' accelerometer Y
+az = DEVICE(GAMEPAD 3, AZ)  ' accelerometer Z
 ```
 
 ### GAMEPAD MONITOR — Identifying Unknown Controllers
@@ -562,10 +563,10 @@ PicoMite supports two Wii controllers over I2C: the **Nunchuck** and the **Class
 
 ### Prerequisites
 
-Both controllers communicate over I2C at address 0x52. You must configure SYSTEM I2C before opening either controller:
+Both controllers use I2C address 0x52. Check `OPTION LIST` at the prompt. The system I2C bus is fixed on PicoMitePicoCalc. On other builds, if the bus is not configured and these pins are free, save your work and enter the following command at the prompt. The board restarts.
 
 ```
-SYSTEM I2C sda_pin, scl_pin, speed
+OPTION SYSTEM I2C GP4, GP5
 ```
 
 Only **one** Wii controller (Nunchuck or Classic) can be open at a time.
@@ -585,7 +586,7 @@ WII NUNCHUCK CLOSE
 - The command initialises I2C communication, verifies the device ID, and begins polling at ~10ms intervals
 
 **Errors:**
-- "SYSTEM I2C not configured" — call `SYSTEM I2C` first
+- "SYSTEM I2C not configured" — set `OPTION SYSTEM I2C` at the prompt first
 - "Nunchuck not connected" — I2C initialisation failed
 - "Device connected is not a Nunchuck" — wrong device ID
 - "Nunchuck not responding" — no valid data received
@@ -618,7 +619,6 @@ value = DEVICE(NUNCHUCK parameter)
 
 **Example — Nunchuck Tilt Control:**
 ```
-SYSTEM I2C GP4, GP5, 100000
 WII NUNCHUCK OPEN
 
 DO
@@ -654,7 +654,7 @@ The Classic Controller provides two analog sticks, two analog triggers, a d-pad,
 #### Opening and Closing
 
 ```
-WII CLASSIC OPEN interrupt_handler [, button_mask]
+WII CLASSIC OPEN [interrupt_handler [, button_mask]]
 WII CLASSIC CLOSE
 ```
 
@@ -668,7 +668,7 @@ WII CLOSE
 - `button_mask` — (optional) 15-bit mask (0–32767) selecting which buttons trigger the interrupt. Default: all buttons.
 
 **Errors:**
-- "SYSTEM I2C not configured" — call `SYSTEM I2C` first
+- "SYSTEM I2C not configured" — set `OPTION SYSTEM I2C` at the prompt first
 - "Classic not connected" — I2C initialisation failed
 - "Device connected is a Nunchuck" — wrong device type
 
@@ -716,7 +716,6 @@ The button value from `DEVICE(WII B)` uses these bit positions (1 = pressed):
 
 **Example — Classic Controller Game Input:**
 ```
-SYSTEM I2C GP4, GP5, 100000
 WII CLASSIC OPEN ButtonPress
 
 DO
@@ -1163,11 +1162,12 @@ FRAMEBUFFER WRITE F
 
 ' Input state variables
 DIM dx, dy, fire, jump
+DIM b, lx, ly, speed = 1
 
 ' Detect gamepad
 DIM gp_channel = 0
 FOR ch = 1 TO 4
-  IF DEVICE(GAMEPAD ch, "T") > 0 THEN
+  IF DEVICE(GAMEPAD ch, T) > 0 THEN
     gp_channel = ch
     EXIT FOR
   END IF
@@ -1191,7 +1191,7 @@ DO
 
   ' Read gamepad (if connected)
   IF gp_channel > 0 THEN
-    LOCAL b = DEVICE(GAMEPAD gp_channel, "B")
+    b = DEVICE(GAMEPAD gp_channel, B)
     IF b AND 128 THEN dy = dy - 1   ' Up
     IF b AND 32 THEN dy = dy + 1    ' Down
     IF b AND 256 THEN dx = dx - 1   ' Left
@@ -1200,8 +1200,8 @@ DO
     IF b AND 4096 THEN jump = 1     ' Square/X
 
     ' Add analog stick input with deadzone
-    LOCAL lx = DEVICE(GAMEPAD gp_channel, "LX")
-    LOCAL ly = DEVICE(GAMEPAD gp_channel, "LY")
+    lx = DEVICE(GAMEPAD gp_channel, LX)
+    ly = DEVICE(GAMEPAD gp_channel, LY)
     IF ABS(lx - 128) > 20 THEN dx = dx + SGN(lx - 128)
     IF ABS(ly - 128) > 20 THEN dy = dy + SGN(ly - 128)
   END IF

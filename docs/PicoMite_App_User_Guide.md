@@ -46,7 +46,7 @@ The programs run on five builds of the firmware, each with PSRAM:
 | PicoMitePC3 | The PicoComputer 3, the PicoComputer 2 and the Olimex RP2350pc | All of them. The Wi-Fi is the PicoComputer 3's module, or a USB Wi-Fi adapter on the PicoComputer 2 and the RP2350pc, which have no module |
 | PicoMiteHDMIUSB | A board with HDMI and PSRAM, once the PSRAM is enabled with `OPTION PSRAM PIN` | All but those that need Wi-Fi: curl, the internet radio, roms.bas and GIT |
 | PicoMiteHDMIUSBWEB | The PicoComputer 2, or another board with HDMI and PSRAM, with a USB Wi-Fi adapter | All of them: it is the PicoMiteHDMIUSB with Wi-Fi, from V8.00.00RC7 |
-| PicoMitePicoCalc | The PicoCalc | All but the BBC Micro, CP/M, the TRS-80 and The Maximite Orchestra (see *The PicoCalc*) |
+| PicoMitePicoCalc | [RP2350B PicoCalc with 16 MB of flash and PSRAM](#the-picocalc) | All but the BBC Micro, CP/M, the TRS-80 and The Maximite Orchestra (see *The PicoCalc*) |
 | WebMiteRP2350USB | An RP2350B board with Wi-Fi and PSRAM, an LCD panel and a USB keyboard | As the PicoCalc, with a buffered panel (see below) |
 
 The programs that need Wi-Fi, curl, the internet radio, roms.bas and GIT, need `OPTION WIFI` set too. A USB Wi-Fi adapter is a Raspberry Pi Pico W or Pico 2 W running the adapter's firmware, which comes with the PicoMite's, plugged into the board's USB host port: the PicoMite User Manual's *The USB Wi-Fi Adapter* says how to make one. To a program it is the same as the module. curl and the internet radio have been run through one on a PicoComputer 2, with the PicoMiteHDMIUSBWEB and with the PicoMitePC3. The PicoMiteHDMIUSBWEB finds a PicoComputer 2's PSRAM at its first start and enables it; on the original PicoComputer, which has none, it has Wi-Fi but cannot run the programs.
@@ -82,7 +82,7 @@ The speeds in this guide were measured on a PicoComputer 3 at 315 MHz, unless th
 
 The programs are in the programs zip posted with each release of the firmware, named after the firmware's version, such as `PicoMite_Programs-8.00.00b5.zip`.
 
-1. Update the firmware first. Some of these programs need the firmware of the same release.
+1. Check the board and firmware version against the tables above. The Pico 1 and Pico 2 W SD menu builds do not include the application loader. Back up your files before updating firmware or replacing folders on the card.
 2. Unzip the file on a PC.
 3. Copy everything in it to the root of the SD card, keeping the folders. Use a card reader: Doom's game data alone is 28 MB.
 
@@ -150,7 +150,7 @@ CPU RESTART
 
 The board restarts and starts the program. When you leave the program you are at the MMBasic command prompt, and you can load, write and run BASIC programs as usual: they do not change what is in the flash slot.
 
-**With Wi-Fi.** If `OPTION WIFI` is set, the board joins your network as it starts. With firmware newer than V8.00.00RC7 it does not wait for that: the program starts at once, and the board goes on trying to join in the background for as long as it takes. A program that needs the network waits for it where it first asks, for up to half a minute from the start, so the programs in this guide need nothing added. With V8.00.00RC7 and older the board joins first, which takes a few seconds, or up to half a minute if the network cannot be found, and then starts the program.
+**With Wi-Fi.** If `OPTION WIFI` is set, the board joins your network as it starts. With firmware newer than V8.00.00RC7, the program normally starts while the board connects in the background. On PicoMitePicoCalc and WebMiteRP2350USB with startup NTP enabled, autorun waits for the initial connection and time check. A program that needs the network waits for it where it first asks, for up to half a minute from the start, so the programs in this guide need nothing added. With V8.00.00RC7 and older the board joins first, which takes a few seconds, or up to half a minute if the network cannot be found, and then starts the program.
 
 - **To turn it off**, type `OPTION AUTORUN OFF`.
 - **To start a different program**, do the same again with `FLASH OVERWRITE 1` in place of `FLASH SAVE 1`.
@@ -186,7 +186,8 @@ Programs differ in how you leave them, as an emulator has to pass most keys on t
 | The Maximite Orchestra | Its Quit button, which asks first if anything is not saved, or Ctrl-C, which does not |
 | sql.app | It ends when it has run its statements |
 | zip, unzip, gzip, tar | They end when they have finished. Ctrl-C stops them, and leaves nothing half written |
-| nn_digits.bas, nn_xor.bas | Q, or Ctrl-C; nn_xor.bas waits for a key at the end |
+| nn_digits.bas | Q, or Ctrl-C |
+| nn_xor.bas | Ctrl-C while training, or any key when it finishes |
 | GIT | Each GIT command ends when it has finished. Ctrl-C stops one |
 
 When a program ends, MMBasic tidies up after it: its files and directories are closed, its sound is stopped, its I/O pins, PWM, buses and serial ports are released, its network connections are closed, its memory is freed, and BASIC's display mode, colours and font are put back.
@@ -301,7 +302,7 @@ The PicoMitePicoCalc firmware has no USB host, so there is no USB keyboard, mous
 
 To a program that reads which keys are held down, as the games do, Shift with Up or Down is that arrow with Shift held, so that Shift runs in Doom, Heretic and Hexen: Page Up and Page Down cannot be pressed there. The keyboard sends nothing for Shift with Left or Right, so you cannot turn while you run.
 
-Ctrl-C leaves a program, as on the other boards, except the ZX Spectrum, the Commodore 64, the Jupiter Ace, the Acorn Atom, the Acorn Electron and the MSX, where it is a key of the machine, and the Dragon, where it does nothing: Ctrl+Alt+Shift+Del (Ctrl+Alt+End) leaves them.
+To leave the Spectrum, Commodore 64, Apple //e, Jupiter Ace, Acorn Atom, Acorn Electron, MSX or Dragon emulator, press Ctrl+Alt+Shift+Del (Ctrl+Alt+End). Ctrl-C belongs to the emulated computer or has no effect. In MicroPython, Ctrl-C interrupts a Python program. At the Python prompt, use `import machine` and then `machine.reset()` to return to MMBasic.
 
 ### Sound
 
@@ -1159,7 +1160,7 @@ The emulator makes tapes, states and shots when it first writes to them. Make sn
 
 This is XRoar, Ciaran Anscomb's emulator of the Dragon 32 and Dragon 64, the Welsh home computers that Dragon Data made in 1982 and 1983. Each has a Motorola 6809 at 0.89 MHz, the 6847 video chip with its green text screen and its graphics up to 256 x 192, Microsoft's Extended BASIC and a cassette port. The Dragon 64 has 64 KB of memory, with a second BASIC that uses all of it, and a serial port. XRoar emulates them cycle by cycle, with the DragonDOS disk controller, tapes, disks and the Dragon's sound, and the program has a menu for its tapes, disks and settings.
 
-It needs HDMI at `OPTION RESOLUTION 640x480`, as on the PicoComputer 3 and the PicoMiteHDMIUSB or PicoMiteHDMIUSBWEB with its PSRAM. It shows the Dragon's 256 x 192 screen in MODE 5, in the middle of a 320 x 240 picture with the Dragon's own border around it.
+On HDMI, use `OPTION RESOLUTION 640x480` for MODE 5. The 320 x 240 picture also fits the PicoCalc's built-in screen. It shows the Dragon's 256 x 192 screen with the Dragon's own border around it.
 
 XRoar follows every cycle of the Dragon's processor and every line of its video chip, which is more work than the other emulators here, so the CPU speed matters:
 
@@ -2165,7 +2166,17 @@ cacert.pem goes out of date as authorities come and go. curl can fetch a new one
 RUN "B:/curl/curl.app", "-o B:/curl/cacert.new https://curl.se/ca/cacert.pem"
 ```
 
-then RENAME it over the old one when it has arrived. -k turns the checking off, for a site with a home-made certificate on your own network: never use it for anything that matters.
+Check the download before replacing your existing file. With B: selected,
+rename the old file to an unused name, then rename the new one. Keep the
+old copy until you have tested an HTTPS request.
+
+```basic
+DRIVE "B:"
+RENAME "/curl/cacert.pem" AS "/curl/cacert.bak"
+RENAME "/curl/cacert.new" AS "/curl/cacert.pem"
+```
+
+-k turns the checking off, for a site with a home-made certificate on your own network: never use it for anything that matters.
 
 ### Files on the PicoMite: file: Addresses
 
@@ -2479,7 +2490,7 @@ A name may have * and ? in its last part, as FILES takes them: `B:/progs/*.bas`.
 ### zip
 
 ```
-RUN "B:/zip/zip.app", "-r B:/backup.zip A:/*"
+RUN "B:/zip/zip.app", "-r B:/backup.zip A:/* -x git/token"
 ```
 
 makes B:/backup.zip of everything on A:, folders and all. If the archive is there already, the files are added to it, and any with the same name replaced.
@@ -2496,6 +2507,8 @@ makes B:/backup.zip of everything on A:, folders and all. If the archive is ther
 | -x | Leaves out the files that match the names after it |
 | -D | Makes no entries for folders |
 | -q | Quiet |
+
+Use a new archive name. `-x git/token` skips the GitHub token on A:. Updating an existing archive would keep an earlier copy. Check for other private files before sharing a backup.
 
 The names are kept without their drive: A:/progs/x.bas is progs/x.bas in the archive. The new archive is written as backup.zip.tmp and put in place of the old one only when it is complete, so an error or Ctrl-C leaves the old one as it was. A small file that compressing would make bigger, such as a short BASIC program, is stored as it is.
 
@@ -2598,7 +2611,7 @@ On a PicoComputer 3, 1.3 MB of files of all kinds took 4.4 seconds to zip and 3.
 `sql.mod` is SQLite 3.47.0, the database engine of MMBasic's `SQL` command and `SQL(` function, which give BASIC programs SQL databases on the SD card (B:) or a USB flash drive (C:); a database on A: is refused. It is not a program to `RUN`: `SQL OPEN` loads it from `A:/sql`, or else from `B:/sql`, and `SQL CLOSE` unloads it. So the `sql` folder must be on A: or B: for SQL to work. While a database is open SQLite takes about 2.6 MB of the heap in the PSRAM, and a stack of its own of 16 KB.
 
 ```
-SQL OPEN "B:/data/club.db"
+SQL OPEN "B:/club.db"
 ```
 
 The manual *SQL Databases in PicoMite MMBasic* (`SQL_Databases.pdf`, in the supplementary manuals) describes it all.
@@ -2677,7 +2690,7 @@ A network with two inputs, four hidden units and one output learns XOR, which is
 ```
 DIM INTEGER w, h, c, n, best, i, px, py, v
 DIM p, s$
-MODE 4
+MODE 4  ' omit on a PicoCalc or other LCD board
 USER LOAD "B:/nn/nn"
 USER MODEL "B:/nn/models/mbnet128.tmdl"
 USER INFO w, h, c, n
@@ -2756,11 +2769,13 @@ GIT is in the PicoMitePC3, PicoMitePicoCalc and WebMiteRP2350USB firmware from V
 
 ### Installing It
 
-Copy the git folder to the SD card. `roms.bas`, in the root of the programs zip, then copies it to the A: drive, or you can do it at the command prompt:
+Copy the git folder to the SD card. `roms.bas`, in the root of the programs zip, can install it on A:. To install it manually at the prompt, use the commands below. Skip MKDIR if the folder exists. Keep any token file you already have.
 
 ```
-MKDIR "A:/git"
-COPY "B:/git/*" TO "A:/git"
+DRIVE "A:"
+MKDIR "/git"
+COPY "B:/git/git.mod" TO "A:/git/git.mod"
+COPY "B:/git/cacert.pem" TO "A:/git/cacert.pem"
 ```
 
 <!-- widths: 22,78 -->
@@ -2794,7 +2809,7 @@ Do these steps once, on a PC (or a tablet) with a web browser.
 6. Permissions: under Repository permissions set Contents to Read and write. Nothing else is needed.
 7. Click Generate token. GitHub shows the token once: it begins github_pat_. Copy it now.
 
-**The token on the A: drive.** GIT reads it from `A:/git/token`, a text file with the token alone on its first line. On a PC, paste the token into Notepad, press Enter, and save the file as token, with no extension: set Save as type to All files, or Notepad calls it token.txt. Copy it into the git folder of the SD card, copy the folder to A: as above, and delete it from the card (`KILL "B:/git/token"`): A: is the PicoMite's own flash, which is not as easily lost as a card.
+**The token on the A: drive.** GIT reads it from `A:/git/token`, a text file with the token alone on its first line. On a PC, paste the token into Notepad, press Enter, and save the file as token, with no extension: set Save as type to All files, or Notepad calls it token.txt. If you use the SD card for the transfer, copy the token with `COPY "B:/git/token" TO "A:/git/token"` and verify the copy before deleting the temporary file with `KILL "B:/git/token"`. Keep the card and any backups private.
 
 **Keep it safe.** The token is plain text on A:: anyone with the PicoMite can use it until it runs out. Give it only the repositories it needs, never put it in a repository's folder, and if the PicoMite is lost delete the token on GitHub (on the same page, the token, Delete): it stops working at once.
 
@@ -2803,7 +2818,7 @@ Do these steps once, on a PC (or a tablet) with a web browser.
 Go to the folder that is to hold the repository's folder, and clone it:
 
 ```
-> CHDIR "B:/"
+> DRIVE "B:" : CHDIR "/"
 > GIT CLONE "yourname/mygame"
 Cloning yourname/mygame, branch main, commit 3f2a1c4: 2 files
   README.md
@@ -2811,7 +2826,7 @@ Cloning yourname/mygame, branch main, commit 3f2a1c4: 2 files
 2 files, 1532 bytes in 4211 ms into B:/mygame
 ```
 
-The folder is named after the repository. Work in it as usual, with EDIT, RUN and SAVE, then:
+Enter the new folder with `CHDIR "/mygame"`. Use EDIT, RUN and SAVE there. If the repository is empty, save a file before trying to push. Check the changes with `GIT STATUS` before pushing. This module does not read `.gitignore`. Keep private files outside the cloned folder.
 
 <!-- widths: 28,72 -->
 | Command | What it does |

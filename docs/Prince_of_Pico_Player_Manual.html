@@ -115,14 +115,12 @@ the top of your copy or at the source folder inside it.</p>
 
 <li>
 <h3>Convert the assets</h3>
+<p>Run both Python commands from <code>Bas/sandglass_tools/</code> in the source tree. Choose a fresh output folder.</p>
 <pre><code>python convert.py --source &lt;your copy&gt; --out &lt;output folder&gt;</code></pre>
 <p>This reads your copy and writes a set of data files onto your machine. It
 takes a few seconds. <code>convert.log</code> records what it read and produced,
 which is worth keeping if anything looks wrong later.</p>
-<p>By default it converts what the game itself needs and packs the artwork into
-four image sheets. Add <code>--set full</code> to convert the introduction and
-ending artwork as well, which needs a fifth sheet and leaves no room on the
-board for anything else.</p>
+<p>Use the default conversion. This player loads sheets 1–4. A fifth sheet from <code>--set full</code> would not be loaded.</p>
 <table>
   <tr><th>File</th><th>What it is</th></tr>
   <tr><td>sheet1.bmp …</td><td>all the artwork, already in the display's colour format</td></tr>
@@ -154,6 +152,7 @@ use the SD card, or send the files down the console.</p>
 
 <li>
 <h3>Run it</h3>
+<p>Check <code>RAM LIST</code> and back up any programs in RAM slots 1–5. The game overwrites slots 1–4 for the sheets and slot 5 when <code>cutroom.bmp</code> is present.</p>
 <pre><code>RUN "player.bas"</code></pre>
 <p>It reports what it found as it loads, including whether sound is available.
 If a file is missing it will say so.</p>

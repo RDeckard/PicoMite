@@ -17,11 +17,11 @@ adding to the existing set (`BUTTON`, `SWITCH`, `RADIO`, `CHECKBOX`, `LED`,
 Both are created with the `GUI` command and read or written with the `CtrlVal`
 command and function, exactly like every other control. They require touch (a
 resistive or capacitive panel, or a USB/Bluetooth mouse) and a display capable
-of GUI controls, and `OPTION CONTROLS nn` must be set so the firmware reserves
+of GUI controls, and `OPTION GUI CONTROLS nn` must be set so the firmware reserves
 storage for the controls.
 
-> **Prerequisite:** set the maximum number of controls once (it is stored in
-> flash and survives a reboot), e.g. `OPTION CONTROLS 20`.
+> Save your work. At the prompt, set the maximum number of controls once,
+> e.g. `OPTION GUI CONTROLS 20`. The board restarts and keeps the setting in flash.
 
 ---
 
@@ -38,7 +38,7 @@ opens a pop-up list; touching an item selects it and closes the pop-up.
 
 | Parameter   | Description |
 |-------------|-------------|
-| `#ref`      | Control reference number (1 … `OPTION CONTROLS` − 1) |
+| `#ref`      | Control reference number (1 to `nn` inclusive) |
 | `array$()`  | A one-dimensional string array holding the list items (see **Array binding** below) |
 | `x, y`      | Top-left corner of the collapsed control |
 | `w, h`      | Width and height of the collapsed control |
@@ -80,11 +80,11 @@ with the `CtrlVal` function:
 
 ```basic
 i = CtrlVal(#1)              ' index of the selected item (-1 if the list is empty)
-item$ = fruit$(CtrlVal(#1))  ' the selected text (your program owns the array)
+IF i >= 0 THEN item$ = fruit$(i)  ' with OPTION BASE 0
 ```
 
 > The listbox reports the selection **index**, not the text. To obtain the text,
-> index your own array as shown above. This keeps the array under your control.
+> index your array as shown above. With `OPTION BASE 1`, use `fruit$(i + 1)`.
 
 When the control is created, the selection defaults to item 0 (or −1 if the
 array is empty). Set the selection from your program with the `CtrlVal` command;
@@ -164,7 +164,7 @@ by touch.
 
 | Parameter | Description |
 |-----------|-------------|
-| `#ref`    | Control reference number (1 … `OPTION CONTROLS` − 1) |
+| `#ref`    | Control reference number (1 to `nn` inclusive) |
 | `x, y`    | Top-left corner of the control |
 | `w, h`    | Width and height of the control |
 | `fc`      | Foreground colour (track fill and thumb) (default: last colour used) |
@@ -266,7 +266,7 @@ Both controls also respond to the usual control-management commands:
 
 ## Notes and limitations
 
-- `OPTION CONTROLS nn` must be set before any GUI control is created.
+- `OPTION GUI CONTROLS nn` must be set before any GUI control is created.
 - A listbox holds a **live pointer** into its bound array; keep the array in
   scope (module-level or `STATIC`) for the life of the control.
 - A listbox reports the selection **index**; map it to text via your own array.
@@ -284,7 +284,7 @@ Both controls also respond to the usual control-management commands:
 
 | Error | Cause |
 |-------|-------|
-| `Maximum number of controls not set` | A GUI control command was used before `OPTION CONTROLS nn` was set |
+| `Maximum number of controls not set` | A GUI control command was used before `OPTION GUI CONTROLS nn` was set |
 | `GUI reference number #n is in use` | The `#ref` already belongs to another control |
 | `Argument n must be a string array` | The second argument to `GUI LISTBOX` is not a 1D string array |
 | `Syntax error` | Missing or malformed parameters |

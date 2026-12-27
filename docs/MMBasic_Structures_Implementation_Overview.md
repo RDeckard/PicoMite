@@ -111,7 +111,7 @@ typedef struct s_structmember {
     unsigned char type;               // T_NBR, T_STR, T_INT, or T_STRUCT
     unsigned char size;               // String length OR nested struct index
     int offset;                       // Byte offset within parent structure
-    short dims[MAXDIM];              // Array dimensions (0 = not array)
+    short dimtbl[MAXDIM];              // Array dimensions (0 = not array)
 } structmember_val;
 ```
 
@@ -311,7 +311,7 @@ This allows building PicoMite variants with or without structure support based o
 2. **Variable Declaration**:
    - `DIM points(100) AS Point`
    - `findvar()` allocates array memory
-   - Stores structure type index in `g_vartbl[i].size`
+   - Stores structure type index in `VREC(i)->size`
 
 3. **Assignment** (`cmd_let`):
    - Left side: `findvar("points")` called
@@ -348,7 +348,7 @@ This allows building PicoMite variants with or without structure support based o
 - Recursive resolution via `ResolveStructMember()`
 
 ### 8.3 Array Members Within Structures
-- `dims[]` array stores dimensions for each member
+- `dimtbl[]` array stores dimensions for each member
 - Can have arrays of structures containing array members
 - Complex paths like `data(5).values(10)` fully supported
 

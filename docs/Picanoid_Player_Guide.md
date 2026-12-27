@@ -4,10 +4,9 @@ A bat-and-ball brick game for the PicoMite, in the style of the 1980s
 originals. **This is a test build and we would like to know where it does not
 behave.**
 
-The title screen and every sound in it are original work. The playfield
-artwork and the thirty-two screen layouts are still derived from a
-disassembly of the BBC Micro game this began as, and are being replaced —
-see *What is still derived* at the end.
+The title screen, artwork and sounds are original work. The thirty-two
+screen layouts and some game rules are derived from the BBC Micro game
+this began as. See *What is still derived* at the end.
 
 ![Picanoid on the PicoMite](Picanoid_title.png)
 
@@ -33,9 +32,9 @@ the bottom two rows.*
   a single image. On a board with PSRAM (the PicoComputer 3 has it) it is
   loaded into **RAM slot 1** at every start, which takes a few tens of
   milliseconds and leaves the flash alone entirely. Without PSRAM it is
-  written into **flash slot 1** the first time you run the game and checked —
-  not rewritten — after that. Flash slots 2 and 3 are left alone either way,
-  so a `LIBRARY` and this game can live together.
+  written into **flash slot 1**. Check `FLASH LIST` and back up that slot
+  before starting. The game can overwrite it without asking. Later runs
+  reuse an image with matching dimensions. Slots 2 and 3 stay untouched.
 
 ## Loading it
 

@@ -248,6 +248,7 @@ SPRITE WRITE #n, x, y [, rotation]
 | `rotation` | Rotation/mirror value (0-7, default: 4) |
 
 **Notes:**
+- Modes 0–3 draw every pixel. Modes 4–7 skip transparent pixels. The default is 4.
 - Does not store background or track position
 - Does not participate in collision detection
 - Use for static decorative elements
@@ -482,7 +483,7 @@ SPRITE STATIC #2, 50, 180, 200, 20
 ---
 
 #### SPRITE STATIC CLEAR
-Removes all static objects.
+Removes all static objects and the `STINTERRUPT` handler. Register the handler again after rebuilding the objects.
 
 **Syntax:**
 ```
@@ -563,9 +564,9 @@ Returns the memory address of sprite #n's image data.
 #### SPRITE(C, #n [, index])
 Returns collision information for sprite #n.
 
-**Without index:** Returns the number of collisions detected.
+**Without index:** Returns the number of collision entries for this sprite (up to three), or -1 if there are none.
 
-**With index:** Returns the sprite number or edge code for collision `index`.
+**With index:** Returns the sprite number, edge code or static object code for collision `index`.
 
 **Edge Collision Codes:**
 | Code | Meaning |
@@ -574,19 +575,19 @@ Returns collision information for sprite #n.
 | 0xF2 | Top edge |
 | 0xF4 | Right edge |
 | 0xF8 | Bottom edge |
-| 0x80-0xBF | Static object collision (object number = code AND 0x3F) |
+| `&H81`–`&HC0` | Static object collision (object number = code AND `&H7F`) |
 
 **Example:**
 ```basic
 num_collisions = SPRITE(C, #1)
 FOR i = 1 TO num_collisions
     collision = SPRITE(C, #1, i)
-    IF collision < 0x80 THEN
+    IF collision < &H80 THEN
         PRINT "Collided with sprite"; collision
-    ELSEIF collision >= 0xF0 THEN
+    ELSEIF collision >= &HF0 THEN
         PRINT "Hit screen edge"
     ELSE
-        PRINT "Hit static object"; collision AND &H3F
+        PRINT "Hit static object"; collision AND &H7F
     ENDIF
 NEXT
 ```
@@ -594,7 +595,7 @@ NEXT
 ---
 
 #### SPRITE(T, #n)
-Returns the cumulative collision bitmask for sprite #n. Each bit represents a sprite that has collided (bit 0 = sprite 1, etc.).
+Returns the current sprite contact bitmask for sprite #n. Each bit represents a sprite in contact (bit 0 = sprite 1, etc.).
 
 #### SPRITE(E, #n)
 Returns the edge collision flags for sprite #n.
@@ -607,7 +608,7 @@ Returns the edge collision flags for sprite #n.
 | 8 | Bottom edge |
 
 #### SPRITE(S)
-Returns the sprite number that triggered the last collision interrupt.
+Returns the sprite number that triggered the last collision interrupt. For a whole-scene collision it returns 0. Read `SPRITE(C, 0, i)` to identify each affected sprite.
 
 ---
 
@@ -782,6 +783,7 @@ SPRITE LOAD "player.spr", 1
 SPRITE SHOW #1, 160, 120, 1
 
 ' ... game code ...
+END
 
 wall_hit:
     ' Player hit a wall - handle collision
@@ -805,8 +807,7 @@ NEXT
 DO
     FOR i = 1 TO 10
         x = SPRITE(X, #i)
-        y = SPRITE(Y, #i)
-        SPRITE NEXT #i, x + 1, y + SIN(TIMER / 100 + i) * 2
+        SPRITE NEXT #i, (x + 1) MOD MM.HRES, 100 + 2 * SIN(TIMER / 100 + i)
     NEXT
     SPRITE MOVE
     PAUSE 16
@@ -852,9 +853,9 @@ LOOP
 - Maximum 64 sprite buffers
 - Maximum 64 static objects
 - Maximum 5 layers (0-4)
-- Maximum 4 simultaneous collision reports per sprite
+- Maximum 3 simultaneous collision reports per sprite
 - Sprites must fit within screen resolution
-- Only available on VGA and HDMI displays or framebuffers. Not available on SPI, I2C or parallel connected displays
+- Use a VGA or HDMI display or a supported framebuffer. On an LCD, draw to the framebuffer, then copy it to the display.
 
 ---
 
@@ -874,7 +875,7 @@ Option explicit
 Option default none
 Option console serial
 Option base 1
-MODE 2
+MODE 2   ' VGA or HDMI only, omit on PicoCalc
 FRAMEBUFFER create
 FRAMEBUFFER write f
 CLS
@@ -1112,7 +1113,7 @@ Each sprite uses heap memory for three purposes:
 
 1. **Check available memory before creating sprites:**
    ```basic
-   Print "Heap free: "; MM.INFO(HEAP FREE)
+   Print "Heap free: "; MM.INFO(HEAP)
    ```
 
 2. **Close sprites you no longer need:**
@@ -1140,13 +1141,13 @@ Each sprite uses heap memory for three purposes:
 Add diagnostic prints while developing to understand your program's memory usage:
 
 ```basic
-Dim integer start_mem = MM.INFO(HEAP FREE)
+Dim integer start_mem = MM.INFO(HEAP)
 Print "Before sprites: "; start_mem
 
 ' ... create your sprites ...
 
-Print "After sprites: "; MM.INFO(HEAP FREE)
-Print "Sprites used: "; start_mem - MM.INFO(HEAP FREE); " bytes"
+Print "After sprites: "; MM.INFO(HEAP)
+Print "Sprites used: "; start_mem - MM.INFO(HEAP); " bytes"
 ```
 
 ---

@@ -1,6 +1,6 @@
 # PicoMite firmware — code map
 
-Overview of every source file, grouped by the subsystem directory it lives in.
+The main source files are grouped by subsystem below.
 The tree was reorganised from a flat directory into per-subsystem folders; the
 core0 entry point and main loop stay in `PicoMite.c`, with each subsystem in its
 own folder.
@@ -17,11 +17,14 @@ and gated by macros: `PICOMITEVGA`, `HDMI`, `HDMICUTDOWN`, `PICOMITEWEB`,
 | File | Contents |
 |---|---|
 | `PicoMite.c` | Main entry point: hardware/clock init, boot/reset, the main loop and `CheckAbort`/`routinechecks`, console plumbing, and the **core1 launch sites** (`QVgaCore`, `HDMICore`, `UpdateCore`, `init_vga222`). Holds the per-subsystem integration glue (calls into VGA/HDMI/WiFi/BT/USB), not the subsystem bodies. |
-| `configuration.h` | The 896-byte `Option` struct layout, per-variant memory/flash/CPU budgets (`FLASH_TARGET_OFFSET`, `HEAP_MEMORY_SIZE`, `MagicKey`, `MAX_CPU`/`MIN_CPU`), pin maps. Pulls in `graphics/Screens.h`. |
+| `configuration.h` | Per-variant memory/flash/CPU budgets (`FLASH_TARGET_OFFSET`, `HEAP_MEMORY_SIZE`, `MagicKey`, `MAX_CPU`/`MIN_CPU`), pin maps. Pulls in `graphics/Screens.h`. |
 | `Hardware_Includes.h` | Central aggregator: pico-sdk hardware includes, the `extern` declarations for shared globals used across translation units, common macros (`nop`, etc.), and `PS2Keyboard.h`. |
-| `MMBasic_Includes.h` | Small interpreter aggregator (pulls the `core/` headers + `MMtrace.h`). |
+| `MMBasic_Includes.h` | Interpreter, command tables, custom commands and version headers. |
 | `AllCommands.h` | The BASIC keyword dispatch tables (command/function/token tables), variant-gated. |
 | `Version.h` | Version and date strings. |
+| `CMakeLists.txt` | Build variants, source selection and feature flags. |
+| `pc_bootmenu.h` | One-time request for the PicoCalc SD menu (`CPU BOOTLOADER`). |
+| `PicoCFunctions.h` | CSUB and CFUNCTION call table for BASIC programs. |
 | `buildpicomite.bat` | Multi-variant build driver (reuses one build dir per platform group). |
 
 ## core/ — the MMBasic interpreter engine
@@ -36,7 +39,9 @@ and gated by macros: `PICOMITEVGA`, `HDMI`, `HDMICUTDOWN`, `PICOMITEWEB`,
 | `MATHS.c/.h` | `MATH` command set (matrices, vectors, FFT, sensor fusion) and math functions. |
 | `Memory.c/.h` | The MMBasic heap/memory manager (`GetMemory`, `AllMemory`, program/variable storage). |
 | `CFunction.c` | `CSUB`/`CFUNCTION` embedded-machine-code support (call table, execution). |
-| `MMtrace.c/.h` | Source-level `TRACE`/debug facility. |
+| `Stream.c/.h`, `Symbols.c/.h` | Compiled statement stream and symbol handling. |
+| `Thread.c/.h` | BASIC threads. |
+| `Clock.c`, `Zone.c/.h` | UTC clock and local time conversion. |
 
 ## graphics/ — display, drawing, GUI
 
@@ -63,7 +68,8 @@ and gated by macros: `PICOMITEVGA`, `HDMI`, `HDMICUTDOWN`, `PICOMITEWEB`,
 | `VGA222.c/.h` | 2-2-2 composite/VGA DAC driver (RP2350 PicoMite). |
 | `RGB121.c/.h` | RGB121 (3-bit) framebuffer colour format. |
 | `Touch.c/.h` | Touch panel (resistive + capacitive FT6x36 / GT911) and gesture recognition. |
-| `BmpDecoder.c` | BMP image decoder. |
+| `BmpDecoder.c`, `PngEncoder.c` | BMP decoding and PNG encoding. |
+| `Warp.c` | Framebuffer warps, affine transforms and spans. |
 
 ## io/ — peripheral drivers
 
@@ -75,6 +81,7 @@ and gated by macros: `PICOMITEVGA`, `HDMI`, `HDMICUTDOWN`, `PICOMITEWEB`,
 | `Onewire.c/.h` | 1-Wire bus. |
 | `GPS.c/.h` | GPS NMEA parser and `GPS` command. |
 | `Audio.c/.h` | Audio output (PWM / I2S / SPI DAC), WAV/FLAC/MP3/MOD playback, tones. |
+| `AudioBBC.c` | BBC sound emulation. |
 | `VS1053.c/.h`, `vs1053b-patches.h` | VS1053 audio-codec chip driver + firmware patch blob. |
 | `stepper.c/.h` | Stepper-motor / G-code motion control (RP2350). |
 | `psram.c/.h` | PSRAM driver (RP2350). |
@@ -89,6 +96,7 @@ and gated by macros: `PICOMITEVGA`, `HDMI`, `HDMICUTDOWN`, `PICOMITEWEB`,
 | `mouse.c` | PS/2 mouse driver. |
 | `KeyboardMap.c/.h` | Shared HID keymap + report decoder (used by USB and BLE HID hosts). |
 | `USBKeyboard.c` | USB HID host (keyboard / mouse / multi-touch). |
+| `USBBluetooth.c`, `USBXInput.c` | USB Bluetooth adapter and XInput controller drivers. |
 | `PS2Keyboard.h` | PS/2 scan-code definitions. |
 
 ## net/ — networking (WEB variants)
@@ -102,16 +110,20 @@ and gated by macros: `PICOMITEVGA`, `HDMI`, `HDMICUTDOWN`, `PICOMITEWEB`,
 | `MMtelnet.c` | Telnet server. |
 | `MMntp.c` | NTP time sync. |
 | `MMtftp.c` | TFTP commands (wraps the lwIP TFTP app). |
+| `MMtftpclient.c`, `MMping.c` | TFTP client and ping. |
+| `USBWiFi.c`, `uw_dispatch.c` | USB Wi-Fi adapter support. |
 | `MMudp.c` | UDP commands. |
 | `lwipopts.h`, `lwipopts_examples_common.h` | lwIP configuration. |
 | `mbedtls_config.h` | mbedTLS configuration (referenced via `MBEDTLS_CONFIG_FILE`). |
 
-## bluetooth/ — BLE (BT variants)
+## bluetooth/ — Bluetooth Low Energy and Classic
 
 | File | Contents |
 |---|---|
-| `BTConsole.c/.h` | SPP/RFCOMM console over the CYW43 Bluetooth radio + TLV bond storage (`hal_flash_bank`). |
+| `BTConsole.c/.h` | BLE console over the Nordic UART Service (NUS) on the CYW43. |
 | `BTKeyboard.c/.h` | BLE HID host (Bluetooth keyboard input). |
+| `BTClassicKeyboard.c/.h`, `BTSerial.c/.h`, `BTAudio.c/.h` | Classic Bluetooth input, serial and audio. |
+| `BTController.c/.h` | Bluetooth controller selection. |
 | `btstack_config.h` | btstack configuration. |
 | `nus_gatt.gatt` | GATT attribute database (compiled to a header at build time). |
 
@@ -121,10 +133,13 @@ and gated by macros: `PICOMITEVGA`, `HDMI`, `HDMICUTDOWN`, `PICOMITEWEB`,
 |---|---|
 | `External.c/.h` | Pin / PWM / PIO / `SETPIN` / `PORT` / pulse / one-shot hardware command modules. |
 | `Custom.c/.h` | Custom device + PIO + low-level/`POKE`-style commands. |
-| `FileIO.c/.h` | File-system commands (`OPEN`/`PRINT #`/`LOAD`/`SAVE`/…), flash / LittleFS / FatFs glue, file manager. |
+| `FileIO.c/.h` | File-system commands (`OPEN`/`PRINT #`/`LOAD`/`SAVE`/…), flash / LittleFS / FatFs glue, file manager and `struct option_s` layout. |
 | `Editor.c/.h` | Full-screen program editor (`EDIT`), syntax colouring. |
 | `SDCard.c` | SD-card FatFs disk-IO driver (the `diskio` implementation; formerly `mmc_stm32.c`). |
-| `XModem.c/.h` | XMODEM file transfer. |
+| `SDIO.c/.h` | SDIO card interface. |
+| `XModem.c/.h`, `ZModem.c` | Serial file transfers. |
+| `Loader.c/.h`, `LoaderNet.c/.h` | Loadable programs and network services. The interface headers are in `loader/`. |
+| `User.c`, `SQL.c` | USER and GIT modules and SQLite support. |
 
 ## third_party_mod/ — vendored libraries (carry local modifications)
 
@@ -155,13 +170,12 @@ and gated by macros: `PICOMITEVGA`, `HDMI`, `HDMICUTDOWN`, `PICOMITEWEB`,
 | `GetHighestHexAddress.py` | Post-build flash/RAM fit checker (run by `buildpicomite.bat`). |
 | `find_static_globals.py` | Finds file-scope globals with no external references (→ `static`), via `nm`; build-aware, with `--build-all`. |
 | `find_dead_globals.py` | Finds never-used globals (deletion candidates) from the linker map's discarded sections. |
-| `armcfgen.py` | Converts an ARM ELF object to PicoMite `CSUB` hex. |
-| `fetch_ca.py` | Fetches CA root certs into a PEM bundle. |
-| `add_manual_bookmarks.py` | Adds PDF bookmarks to the user manual. |
-| `generate_picomitebt_pdf.py` | Generates the PicoMiteBT PDF. |
-| `ble_bridge.py`, `ble_term.py`, `build_exe.bat` | PC-side BLE bridge/terminal host tools (+ PyInstaller build). |
+| `gen_help.py`, `help_lint.py` | [Build and check the external help files](HELP_File_Format.md). |
+| `package_sd.py` | Append a PCVOL1 storage declaration for the [PicoCalc SD menu](../README.md#sd-menu-builds). |
+| `sdk/` | [Build loadable applications and modules](../tools/sdk/README.md). |
 
-## basic-addons/ — resources for BASIC programmers (not part of the build)
+## user-tools/ — utilities for BASIC programmers
 
-`PicoCFunctions.h` (the CSUB/CFUNCTION call-table API header for hand-written
-CSUBs) and the TLS CA bundles `ca.pem` / `ca-mismatch.pem`.
+- `armcfgen.py` and `mmb2csub.py` build CSUBs. See [armcfgen](armcfgen.md) and [mmb2csub](mmb2csub.md).
+- `fetch_ca.py`, `ca.pem` and `ca-mismatch.pem` support TLS certificate handling and tests.
+- `ble_bridge.py`, `ble_term.py` and `build_exe.bat` provide the BLE console tools and their Windows build.

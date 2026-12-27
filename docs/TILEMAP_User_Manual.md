@@ -10,17 +10,20 @@ Instead of blitting each tile individually from BASIC (which would require hundr
 
 ## Prerequisites
 
-- An RGB121 framebuffer — either a VGA/HDMI display in RGB121 mode, or an LCD display with `FRAMEBUFFER CREATE` (use `FRAMEBUFFER COPY` to update the physical display)
-- A tileset image loaded into flash via `FLASH LOAD IMAGE`
+- An RGB121 framebuffer. On LCDs use `FRAMEBUFFER CREATE`, draw to `F` and use `FRAMEBUFFER COPY F, N` to update the display.
+- The `TILEMAP` commands are available on every build. The `TILEMAP()` queries, including collision tests, are omitted on WEB, WEBRP2350 and PICOCALC. Both PicoCalc SD menu builds include the queries.
+- A tileset loaded into an image slot with `FLASH LOAD IMAGE`
 - Map data defined in DATA statements, or in a text file for `TILEMAP LOAD`
 
 ## Tileset Image Format
 
-The tileset is a BMP image containing all tiles arranged in a grid. Load it into an image slot with `FLASH LOAD IMAGE`. Slots 1-3 are flash and persist; on a board with PSRAM, slots 4-8 are the RAM slots 1-5 in PSRAM, which load faster and wear nothing but are cleared at every reset, so load them at every start:
+The tileset is a BMP image containing all tiles arranged in a grid. Load it into an image slot with `FLASH LOAD IMAGE`. Slots 1-3 are flash and persist; on a board with PSRAM, slots 4-8 are the RAM slots 1-5 in PSRAM, which load faster and are cleared at reset. Check `FLASH LIST` or `RAM LIST` first. Images share slots with programs. Use `O` only to replace contents you have already backed up or can discard.
+
+Choose one of these alternatives.
 
 ```
 FLASH LOAD IMAGE 1, "tileset.bmp"       ' flash slot 1, once
-FLASH LOAD IMAGE 4, "tileset.bmp", O    ' RAM slot 1, every run
+FLASH LOAD IMAGE 4, "tileset.bmp"       ' or RAM slot 1, after reset
 ```
 
 The tileset image should have tiles arranged in a regular grid. For example, a 256×64 pixel image with 16×16 pixel tiles contains 16 tiles across and 4 rows = 64 tiles total.
@@ -157,7 +160,7 @@ Renders all visible tiles to a destination buffer. This is the core rendering co
 | Parameter | Description |
 |-----------|-------------|
 | `id` | Tilemap slot number |
-| `dest` | Destination buffer: L (Layer), F (Framebuffer), N (Display), T (Top layer - RP2350 VGA/HDMI), 2 (Framebuffer 2 - RP2350 VGA/HDMI) |
+| `dest` | Destination buffer: L (Layer), F (Framebuffer), N (Display, VGA/HDMI only), T (Top layer - RP2350 VGA/HDMI), 2 (Framebuffer 2 - RP2350 VGA/HDMI) |
 | `viewX, viewY` | Pixel offset into the world (viewport top-left corner, supports sub-tile precision) |
 | `screenX, screenY` | Where on the destination buffer to start drawing |
 | `viewW, viewH` | Size of the visible viewport in pixels |
@@ -324,7 +327,7 @@ IF hit > 0 THEN PRINT "Blocked by solid tile"; hit
 
 ### TILEMAP(ATTR id, tileIndex)
 
-Returns the attribute flags for a given tile type. Returns 0 if no attribute table is loaded or the tile index is out of range.
+Returns the attribute flags for a tile type from 1 to 65535. Skip empty cells (tile 0). A valid tile without an attribute entry returns 0.
 
 ```
 a = TILEMAP(ATTR 1, 3)
@@ -431,8 +434,7 @@ IF TILEMAP(COLLISION 1, newX, py, 14, 22, SOLID) = 0 THEN
 END IF
 
 ' Check for collectibles at player centre
-t = TILEMAP(TILE 1, px + 8, py + 12)
-IF t > 0 AND (TILEMAP(ATTR 1, t) AND COLLECT) THEN
+IF TILEMAP(COLLISION 1, px + 8, py + 12, 1, 1, COLLECT) THEN
   TILEMAP SET 1, (px + 8) \ 16, (py + 12) \ 16, 0   ' Remove collectible
   score = score + 100
 END IF
@@ -454,7 +456,7 @@ IF TILEMAP(COLLISION 1, px, newY, 14, 22, SOLID) = 0 THEN
   py = newY       ' Falling
 ELSE
   velY = 0        ' Landed
-  py = (newY \ 16) * 16 - 22   ' Snap to tile boundary
+  py = ((newY + 21) \ 16) * 16 - 22   ' Snap to tile boundary
 END IF
 ```
 

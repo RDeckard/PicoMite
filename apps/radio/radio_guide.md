@@ -1,6 +1,7 @@
 # radio.app: internet radio and podcasts
 
-A loadable program for the PicoMite (the PicoMitePC3, PicoMitePicoCalc and WebMiteRP2350USB builds) and the Colour
+A loadable program for the PicoMite (the PicoMitePC3, PicoMitePicoCalc, WebMiteRP2350USB
+and PicoMiteHDMIUSBWEB builds) and the Colour
 Maximite 2 with its Wi-Fi module. It plays internet radio stations and podcasts through the machine's own sound
 output. The design is in `docs/Internet_Radio_Study.md`.
 
@@ -33,14 +34,21 @@ and a live station does not play properly. The CMM2 sends nothing to Bluetooth y
 
 ## Running it
 
-Copy `radio.app` to a folder on the card (and `cacert.pem` beside it, or have curl's in `A:/curl`), join the Wi-Fi
-with OPTION WIFI, then:
+On the PicoMite, use a [supported board with PSRAM](../../docs/PicoMite_App_User_Guide.md#which-boards-run-them).
+Copy `radio.app` and `cacert.pem` to the card's `radio` folder. Join the Wi-Fi with OPTION WIFI.
+The card is B: on PicoMite and A: on the Colour Maximite 2. Open the menus or start a station directly.
 
 ```
-RUN "A:/radio/radio.app"                                        the menus
-RUN "A:/radio/radio.app", http://stream.example.com/live.mp3    a station at once (the CMM2)
-RUN "B:/radio/radio.app", "http://stream.example.com/live.mp3"  (the PicoMite: the arguments are one string)
-RUN "B:/radio/radio.app", "-play BBC Radio 4"                   the menus, and that station playing (both machines)
+RUN "B:/radio/radio.app"
+RUN "B:/radio/radio.app", "http://stream.example.com/live.mp3"
+RUN "B:/radio/radio.app", "-play BBC Radio 4"
+```
+
+On the Colour Maximite 2, the equivalent commands for the menu and a stream are
+
+```basic
+RUN "A:/radio/radio.app"
+RUN "A:/radio/radio.app", http://stream.example.com/live.mp3
 ```
 
 **A station from the start.** `-play` and a station's name opens the menus with it playing. A favourite of that name is
@@ -150,9 +158,9 @@ Episodes are not deleted by the program: delete them from `pod` when the card fi
 ## Building
 
 ```
-python apps/radio/make.py                 the PicoMite: apps/radio/out/radio.app
-python apps/radio/make.py cmm2            the CMM2: apps/radio/out/cmm2/radio.app (CMM2_TREE names its tree)
-python apps/radio/make.py host            a PC (Linux or WSL): files only, for testing the player
+python apps/radio/make.py        # PicoMite, apps/radio/out/radio.app
+python apps/radio/make.py cmm2   # Colour Maximite 2, set CMM2_TREE to its source tree
+python apps/radio/make.py host   # PC (Linux or WSL), file playback for testing
 ```
 
 On the PicoMite the program takes 55 KB of the SRAM heap in one block (the decoder's working memory is far quicker

@@ -592,11 +592,11 @@ PRINT best * 1000 / 20000; " us per pass"
 - On the RP2350, `RND` reseeds itself from the hardware random number generator every 100 draws. A program whose work depends on `RND` does a different amount each run, so compare time per unit of work (per frame, per point drawn).
 - On a board with a screen, `PRINT`ing while timing measures the scrolling too.
 
-To find where a whole program spends its time, put `OPTION PROFILING ON` as its first line and make sure it finishes with `END`. The report counts every command and times every SUB and FUNCTION. `OPTION PROFILING ON, SAMPLE` also lists the busiest lines. *OPTION PROFILING and Built-in Optimisations* (option-profiling-cache.pdf) describes the report in full.
+To find where a whole program spends its time, put `OPTION PROFILING ON` as its first line and make sure it finishes with `END`. The report counts command calls. Builds with `SUBPROFILE` also report time per SUB and FUNCTION. `OPTION PROFILING ON, SAMPLE` also lists the busiest lines. *OPTION PROFILING and Built-in Optimisations* (option-profiling-cache.pdf) describes the report in full.
 
 ## 9. When BASIC is not fast enough: mmb2csub
 
-When the profile shows one or two SUBs or FUNCTIONs taking most of the time, the **mmb2csub** tool can compile them to machine code. It puts each one back into the program as a CSUB, and your calls to it do not change. Loops, arithmetic and array work run 10 to 35 times faster than interpreted. Maths functions and string formatting gain 3 to 4 times. The same CSUB runs on the RP2040 and the RP2350. See mmb2csub.pdf.
+When the profile shows one or two SUBs or FUNCTIONs taking most of the time, the **mmb2csub** tool can compile them to machine code. It puts each one back into the program as a CSUB, and your calls to it do not change. Loops, arithmetic and array work run 10 to 35 times faster than interpreted. Maths functions and string formatting gain 3 to 4 times. The same CSUB runs on the RP2040 and the RP2350. See the [mmb2csub guide](mmb2csub.md).
 
 ## Appendix A. All the measurements
 

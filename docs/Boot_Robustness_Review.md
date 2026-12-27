@@ -111,7 +111,7 @@ is visible only with the serial console attached; on the HDMI screen the
 board looks dead. Sources found:
 
 - `panic("hcd_clear_stall")` still in
-  [tinyusb-0.21/.../hcd_rp2040.c:832](../../tinyusb-0.21/src/portable/raspberrypi/rp2040/hcd_rp2040.c#L832);
+  `tinyusb-0.21/src/portable/raspberrypi/rp2040/hcd_rp2040.c:832`;
   the other host panics were already downgraded. A device that needs a
   stall cleared during enumeration hits it at every boot.
 - `PICO_MALLOC_PANIC=1` on non-network builds

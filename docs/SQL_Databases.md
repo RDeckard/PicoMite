@@ -2,11 +2,13 @@
 
 MMBasic can keep data in an SQL database: a file on the SD card or a USB drive holding tables of rows, which a program adds to, changes, searches and sorts with statements in SQL, the standard language for databases. The database engine is SQLite, the same engine found in phones, browsers and aircraft, and a database file made on the PicoMite can be read by SQLite on a PC, or on a Colour Maximite 2, and the other way round. A database made on a PC opens whether it keeps its text as UTF-8 (the usual) or as UTF-16; text reaches BASIC as UTF-8.
 
+Before copying a database from a PC, close it in rollback journal mode. This build cannot open a database in write-ahead logging (WAL) mode.
+
 The commands are the same as on the Colour Maximite 2, so a program that uses them runs on either.
 
 ## Which PicoMites
 
-SQL is in the builds that run loadable programs: the **PicoMitePC3** and the **PicoMiteHDMIUSB**, with PSRAM enabled.
+SQL needs PSRAM and a [build with the application loader](PicoMite_App_User_Guide.md#which-boards-run-them). On PicoCalc this means the 16 MB module with PSRAM running **PicoMitePicoCalc**.
 
 SQLite is not part of the firmware. It is a module, the file sql.mod, which MMBasic loads when a program opens a database and unloads when it closes it. It is in the sql folder of the PicoMite programs zip that comes with the firmware: copy that folder to the root of the A: drive (A:/sql/sql.mod) or of the SD card (B:/sql/sql.mod). SQL OPEN looks in A:/sql first, then in B:/sql.
 
@@ -21,7 +23,7 @@ While a database is open the engine takes about 2.6MB of the heap, in the PSRAM:
 ## Opening and Closing
 
 ```
-SQL OPEN "B:/data/club.db"
+SQL OPEN "B:/club.db"
 ...
 SQL CLOSE
 ```
@@ -53,9 +55,10 @@ SQL(ROWS) is the number of rows the last INSERT, UPDATE or DELETE changed, and S
 Each statement on its own is a transaction: its changes are on the card, safe, when it ends. That takes about 20ms. Many changes together are much faster inside one transaction, which is written to the card once at its end:
 
 ```
+SQL EXEC "CREATE TABLE IF NOT EXISTS reading(t INTEGER, value REAL)"
 SQL EXEC "BEGIN"
 FOR i = 1 TO 1000
-  SQL EXEC "INSERT INTO reading(t, value) VALUES(?, ?)", i, v(i)
+  SQL EXEC "INSERT INTO reading(t, value) VALUES(?, ?)", i, i / 10
 NEXT i
 SQL EXEC "COMMIT"
 ```
@@ -88,10 +91,11 @@ n = SQL(SELECT "SELECT name, born FROM member WHERE born < ?", t$(), 1970)
 
 ## Long Text
 
-An MMBasic string holds at most 255 characters, so SQL(n) gives an error for a longer text value (SQL: a string of 300 characters, longer than 255); the query stays on its row, so a program that catches the error can read the column again as a LONGSTRING. A LONGSTRING, an integer array that holds text of any length (see LONGSTRING in the Commands), takes it instead:
+An MMBasic string holds at most 255 bytes. A UTF-8 character may take several bytes. If SQL(n) reports an oversized value, the query stays on its row. A program can catch the error and read the column again into a LONGSTRING.
 
 ```
-DIM note%(1000)                     ' a LONGSTRING of up to 8,000 characters
+SQL EXEC "CREATE TABLE IF NOT EXISTS note(body TEXT)"
+DIM note%(1000)                     ' up to 8,000 bytes with OPTION BASE 0
 LONGSTRING CLEAR note%()
 LONGSTRING APPEND note%(), "The first part of a long note, "
 LONGSTRING APPEND note%(), "and the rest of it."
@@ -103,11 +107,11 @@ DO WHILE SQL(NEXT)
 LOOP
 ```
 
-- SQL(LONGSTRING n, a%()) puts column n of the row into the LONGSTRING a%(), and returns its length. A%() too small for it is an error.
+- SQL(LONGSTRING n, a%()) puts column n of the row into the LONGSTRING a%(), and returns its length in bytes. A%() too small for it is an error.
 - A LONGSTRING among a statement's values gives its text to a ? parameter.
-- A statement can itself be a LONGSTRING, for one longer than 255 characters: SQL EXEC s%(), SQL QUERY s%(), SQL(SELECT s%(), ...).
+- A statement can itself be a LONGSTRING, for one longer than 255 bytes: SQL EXEC s%(), SQL QUERY s%(), SQL(SELECT s%(), ...).
 
-Strings in arrays and structures still hold only as many characters as their length.
+Strings in arrays and structures still hold only as many bytes as their declared length.
 
 ## Structures and Tables
 
@@ -124,7 +128,7 @@ DIM m AS Member, list(100) AS Member
 SQL CREATE Member                   ' a table MEMBER with the type's members as its columns
 m.name = "Ann" : m.born = 1961
 SQL INSERT m                        ' a row from m; m.id is now its key
-SQL INSERT list()                   ' a row for each element of the array
+' Fill the array before using SQL INSERT list(). It writes every element.
 SQL QUERY "SELECT * FROM member ORDER BY name"
 DO WHILE SQL(FETCH m)               ' as SQL(NEXT), the row put into m
   PRINT m.name, m.born
@@ -210,6 +214,6 @@ Indexes make the difference: put one on the columns a program searches, sorts or
 ## Limits
 
 - One database open at a time (ATTACH reaches more through it), on B: or C:.
-- A statement in a string has at most 255 characters (a longer one can be a LONGSTRING); up to 20 values after it.
+- A statement in a string has at most 255 bytes (a longer one can be a LONGSTRING); up to 20 values after it.
 - A structure used with SQL can have at most 64 columns, counting nested members and array elements; a string from the database longer than the variable or member it goes into is an error (SQL(LONGSTRING) reads text of any length).
 - During a large sort the engine writes temporary files to the root of the database's drive (sqlite_....tmp), and removes them after.

@@ -19,6 +19,11 @@ Reference inputs, in order: `12,1,2000` / `39,40,36` / `-104,57,12` /
 
 ## Drivers
 
+Use a test board and back up the program, library, flash slots and files
+you need. The drivers can replace them. `flash.py` looks for a Windows
+boot drive and writes a UF2 directly over USB. It bypasses the PicoCalc
+[SD menu and backup procedure](../../README.md#install-or-update-from-the-sd-card).
+
 | script | use |
 |---|---|
 | `se_bench.py PORT put LOCAL DEV ...` | XMODEM files onto the board |

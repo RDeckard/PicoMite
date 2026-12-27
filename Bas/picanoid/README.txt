@@ -4,6 +4,9 @@ Picanoid for the PicoMite
 A bat-and-ball brick game for the PicoMite, in the style of the 1980s
 originals.  The title screen and all of the sound are original work.
 
+Without PSRAM, check FLASH LIST and back up flash slot 1 first.
+Installation can overwrite that slot without prompting.
+
 Copy this whole directory to the board, keeping the files together, and
 
     RUN "picanoid.bas"

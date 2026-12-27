@@ -20,8 +20,9 @@ Indexes of every topic in this file:
     HELP COMMANDS     HELP FUNCTIONS    HELP OPTIONS
     HELP VARIABLES    HELP OBSOLETE
 
-This file is generated from the PicoMite User Manual, which carries the full
-description of every entry along with the tutorial chapters.
+On Pico 1 and Pico 2 W with this PicoCalc fork:
+    HELP CPU BOOTLOADER    Return to the SD menu
+    HELP CPU POWEROFF      Shutdown and editor drafts
 
 ~COMMANDS
 MMBasic commands
@@ -1925,8 +1926,7 @@ IF TILEMAP(COLLISION 1, newX, py, 14, 22, SOLID) = 0 THEN
 END IF
 
 ' Check for collectibles at player centre
-t = TILEMAP(TILE 1, px + 8, py + 12)
-IF t > 0 AND (TILEMAP(ATTR 1, t) AND COLLECT) THEN
+IF TILEMAP(COLLISION 1, px + 8, py + 12, 1, 1, COLLECT) THEN
   TILEMAP SET 1, (px + 8) \ 16, (py + 12) \ 16, 0   ' Remove collectible
   score = score + 100
 END IF
@@ -1989,9 +1989,10 @@ COS( number )
 Returns the cosine of the argument 'number' in radians.
 
 ~CPU
-CPU speed bounds
+CPU speed bounds for the Bluetooth builds
 
-The cyw43 wireless driver and btstack are polled from the main loop,
+On PicoMiteBT the cyw43 wireless driver and btstack are polled from the main
+loop,
 as the WebMite polls its WiFi. At low
 CPU speeds, the per-event processing margin becomes too tight for
 sustained bidirectional traffic and the link destabilises. To prevent
@@ -1999,16 +2000,14 @@ this the build enforces a CPU-speed range:
 
   - MIN_CPU = 200 MHz - the safe floor for BLE on RP2350. Below
   this the BLE stack can't reliably keep up with AutoSave paste-ins
-  or XMODEM/YMODEM transfers.
-  - MAX_CPU = 396 MHz - comfortable overclock headroom for
-  RP2350-A on Pico 2 W. Lower than the standard PicoMite ceiling so
-  the cyw43 SPI link stays well within its 50 MHz rating even when
-  the PIO divider scaling rounds up.
+  or XMODEM transfers.
+  - MAX_CPU = 472 MHz is a firmware limit. It does not imply the
+  board will run reliably at that speed.
 
-ResetOptions (triggered on first boot after flashing, or after any
-MagicKey change) sets Option.CPU_Speed to 200 MHz. You can
-adjust within bounds via OPTION CPU but the firmware rejects values
-outside [200000, 396000].
+On PICOBTRP2350 and PICOBTHRP2350, OPTION CPUSPEED takes kHz. Only
+clock rates the hardware can generate between 200000 and 472000 are
+accepted. Save your work before changing the setting at the prompt.
+The board restarts.
 
 When pasting very large programs over BT, prefer AUTOSAVE N
 (no-echo). The echo path roughly doubles BLE traffic; suppressing it
@@ -2023,9 +2022,13 @@ PICOCALC ONLY
 Opens the SD menu once with a compatible UF2 Loader. Save your work and
 close all files first. The Pico restarts and variables are lost.
 
-Leave the SD card in place. PicoMite checks B:/BOOT2040.UF2 on Pico 1 or
-B:/BOOT2350.UF2 on Pico 2 W and saves the display setting. If a check fails,
-correct the problem and try again from BASIC.
+Use CPU BOOTLOADER at the prompt or in a program. Keep the FAT32 card
+inserted. PicoMite checks B:/BOOT2040.UF2 on Pico 1 or B:/BOOT2350.UF2
+on Pico 2 W and saves the display setting. If a check fails, correct
+the problem and try again.
+
+Run starts the installed OS. Select a UF2 to review a change. Opening
+the menu alone does not back up A:.
 
 For USB BOOTSEL use UPDATE FIRMWARE.
 
@@ -2033,18 +2036,19 @@ For USB BOOTSEL use UPDATE FIRMWARE.
 CPU POWEROFF
 
 PICOCALC ONLY
-Shuts down the PicoCalc and discards unsaved work. Save your work
-and close all files before using this command.
+Shuts down the PicoCalc. Save your work and close all files first.
 
-With BIOS RD4, hold ON/OFF until Powering off... appears, then release.
-In standby, a successful shutdown leaves the display dark. An older
-controller can cut power immediately.
+With a compatible BIOS (RD4 or RD7), hold ON/OFF to request shutdown.
+Release the button as soon as shutdown starts. In standby the screen
+stays dark. A prolonged press can force a power cut. An older controller
+can cut power immediately.
 
 The editor keeps a separate draft on A: after two idle seconds, before
 standby and on a shutdown request. At the next boot it reopens the text
 and cursor without running BASIC. F1 saves. If the original changed,
-enter a new absolute name such as A:/COPY.BAS. Esc then Y and Enter
-discards the draft. The running program and its variables are not saved.
+enter a new, unused path such as A:/COPY.BAS. To discard the draft,
+press Esc, then Y and Enter. The running program and its variables are not
+saved.
 
 If saving fails, press Esc to return to work, then F1 to save. Only when
 offered in the warning, release all keys, wait half a second, then tap
@@ -2094,8 +2098,8 @@ PICOCALC ONLY
 Pauses your session. Tap ON/OFF to resume with
 unsaved edits intact.
 
-You can also tap ON/OFF to enter standby. A program resumes at the next
-statement.
+Tap ON/OFF at the prompt, in EDIT or in FM to enter standby. In a
+program, CPU STANDBY resumes at the next statement.
 
 Standby still uses battery power. Save your work before a long break.
 Use OPTION AUTOSLEEP for automatic standby.
@@ -2716,10 +2720,10 @@ Parameters:
 
 Example:
 ' Basic camera setup with default position
-3D CAMERA 1, 500
+DRAW3D CAMERA 1, 500
 
 ' Camera with custom position and panning
-3D CAMERA 1, 400, 100, 50, -20, 10
+DRAW3D CAMERA 1, 400, 100, 50, -20, 10
 
 Notes:
   - The camera must be configured before displaying any 3D objects that use
@@ -2739,11 +2743,11 @@ Closes one or more 3D objects and frees their memory.
 Parameters:
 
   Parameter  Description
-  n1, n2, ...  Object numbers to close (1 to 8)
+  n1, n2, ...  Object numbers to close (1 to 32)
 
 Example:
-3D CLOSE 1
-3D CLOSE 1, 2, 3
+DRAW3D CLOSE 1
+DRAW3D CLOSE 1, 2, 3
 
 ---
 
@@ -2759,39 +2763,41 @@ Closes all 3D objects and frees all associated memory.
 Full details: 3D_Graphics_User_Manual.pdf
 
 ~DRAW3D CREATE
-DRAW3D CREATE n, nv, nf, camera, vertex(), facecount(), faces(), colours() [,
-linecolour()] [, fillcolour()]
+DRAW3D CREATE n, nv, nf, camera, vertex(), facecount(), faces(), colours(),
+linecolour() [, fillcolour()]
 
 Creates a new 3D object in memory.
 
 Parameters:
 
   Parameter  Description
-  n  Object number (1 to 8)
+  n  Object number (1 to 32)
   nv  Number of vertices (minimum 3)
   nf  Number of faces (minimum 1)
   camera  Camera number to use for this object (1 to 3)
-  vertex()  2D array of vertex coordinates (nv x 3: x, y, z for each vertex)
+  vertex()  2D float array with three coordinates per vertex. With OPTION BASE
+  0 use vertex(2, nv-1).
   facecount()  1D array containing the number of vertices for each face
   (minimum 3 per face)
-  faces()  1D array listing vertex indices for each face (concatenated)
+  faces()  1D array of vertex indices from 0 to nv-1, listed face by face
   colours()  1D array of color values used by the object
-  linecolour()  Optional: 1D array of color indices for face edges (one per
-  face)
+  linecolour()  1D array of edge colour indices, one per face. Leave this
+  argument empty for the foreground colour when specifying fills.
   fillcolour()  Optional: 1D array of color indices for face fills (one per
   face)
 
 Example:
 ' Create a simple triangle (single face)
 DIM vertex(2, 2) AS FLOAT
-DIM facecount(0) AS INTEGER
+DIM facecount(1) AS INTEGER
+DIM linecolour(1) AS INTEGER
 DIM faces(2) AS INTEGER
 DIM colours(1) AS INTEGER
 
 ' Define 3 vertices
-vertex(0, 0) = 0 : vertex(0, 1) = 50 : vertex(0, 2) = 0   ' Top
-vertex(1, 0) = -50 : vertex(1, 1) = -50 : vertex(1, 2) = 0 ' Bottom-left
-vertex(2, 0) = 50 : vertex(2, 1) = -50 : vertex(2, 2) = 0  ' Bottom-right
+vertex(0, 0) = 0 : vertex(1, 0) = 50 : vertex(2, 0) = 0   ' Top
+vertex(0, 1) = -50 : vertex(1, 1) = -50 : vertex(2, 1) = 0 ' Bottom-left
+vertex(0, 2) = 50 : vertex(1, 2) = -50 : vertex(2, 2) = 0  ' Bottom-right
 
 ' Define face with 3 vertices
 facecount(0) = 3
@@ -2800,14 +2806,17 @@ faces(0) = 0 : faces(1) = 1 : faces(2) = 2
 ' Define colors
 colours(0) = RGB(WHITE)
 colours(1) = RGB(RED)
+linecolour(0) = 0
 
-3D CAMERA 1, 500  ' Set up camera first
-3D CREATE 1, 3, 1, 1, vertex(), facecount(), faces(), colours()
+DRAW3D CAMERA 1, 500  ' Set up camera first
+DRAW3D CREATE 1, 3, 1, 1, vertex(), facecount(), faces(), colours(),
+linecolour()
+DRAW3D SHOW 1, 0, 0, 250, 1
 
 Notes:
   - The object is stored in memory and must be explicitly closed when no
   longer needed.
-  - The camera must be configured before creating objects that reference it.
+  - Set the camera before displaying an object that uses it.
   - Vertices are normalized to unit vectors internally, with magnitude stored
   separately.
   - Centroids and surface normals are calculated automatically for each face.
@@ -2824,7 +2833,7 @@ Outputs diagnostic information about a 3D object's faces.
 Parameters:
 
   Parameter  Description
-  n  Object number (1 to 8)
+  n  Object number (1 to 32)
   x  X position in 3D space
   y  Y position in 3D space
   z  Z position in 3D space
@@ -2838,7 +2847,7 @@ For each face, prints:
   - Whether face is "Hidden" or "Showing"
 
 Example:
-3D DIAGNOSE 1, 0, 0, 200
+DRAW3D DIAGNOSE 1, 0, 0, 200
 ' Output:
 ' Face 0 at distance 210.5 dot product is -0.85 so the face is Showing
 ' Face 1 at distance 195.2 dot product is 0.42 so the face is Hidden
@@ -2856,11 +2865,11 @@ Hides one or more 3D objects by clearing their display area.
 Parameters:
 
   Parameter  Description
-  n1, n2, ...  Object numbers to hide (1 to 8)
+  n1, n2, ...  Object numbers to hide (1 to 32)
 
 Example:
-3D HIDE 1
-3D HIDE 1, 2, 3
+DRAW3D HIDE 1
+DRAW3D HIDE 1, 2, 3
 
 ---
 
@@ -2883,7 +2892,7 @@ Sets the light source position and ambient lighting level for an object.
 Parameters:
 
   Parameter  Description
-  n  Object number (1 to 8)
+  n  Object number (1 to 32)
   x  Light source X position (range -32766 to 32766)
   y  Light source Y position (range -32766 to 32766)
   z  Light source Z position (range -32766 to 32766)
@@ -2891,7 +2900,7 @@ Parameters:
 
 Example:
 ' Set light source above and to the left, with 30% ambient
-3D LIGHT 1, -100, 100, -50, 30
+DRAW3D LIGHT 1, -100, 100, -50, 30
 
 Notes:
   - Lighting affects face colors based on the angle between the face normal
@@ -2907,19 +2916,21 @@ Full details: 3D_Graphics_User_Manual.pdf
 ~DRAW3D RESET
 DRAW3D RESET n1 [, n2, n3, ...]
 
-Resets one or more 3D objects to their original (pre-rotation) state.
+Makes each object's current orientation the starting point for subsequent
+rotations. To return to the original orientation, apply an identity quaternion
+before changing the reference.
 
 Parameters:
 
   Parameter  Description
-  n1, n2, ...  Object numbers to reset (1 to 8)
+  n1, n2, ...  Object numbers to reset (1 to 32)
 
 Example:
-' Reset single object
-3D RESET 1
+' Keep the current rotation of object 1 as its new reference
+DRAW3D RESET 1
 
-' Reset multiple objects
-3D RESET 1, 2, 3
+' Set new references for three objects
+DRAW3D RESET 1, 2, 3
 
 ---
 
@@ -2934,15 +2945,15 @@ position.
 Parameters:
 
   Parameter  Description
-  n1, n2, ...  Object numbers to restore (1 to 8)
+  n1, n2, ...  Object numbers to restore (1 to 32)
 
 Example:
-3D HIDE 1
+DRAW3D HIDE 1
 ' ... do something else ...
-3D RESTORE 1  ' Redraws at same position
+DRAW3D RESTORE 1  ' Redraws at same position
 
 Notes:
-  - The object must have been previously displayed with 3D SHOW.
+  - The object must have been previously displayed with DRAW3D SHOW.
   - An error occurs if the object is not currently hidden.
 
 ---
@@ -2959,7 +2970,7 @@ Parameters:
   Parameter  Description
   quaternion()  1D array of 5 elements: w, x, y, z, m (quaternion components +
   magnitude)
-  n1, n2, ...  Object numbers to rotate (1 to 8)
+  n1, n2, ...  Object numbers to rotate (1 to 32)
 
 Example:
 DIM quat(4) AS FLOAT
@@ -2973,16 +2984,15 @@ quat(3) = 0             ' z
 quat(4) = 1             ' magnitude
 
 ' Apply rotation to object 1
-3D ROTATE quat(), 1
+DRAW3D ROTATE quat(), 1
 
 ' Apply rotation to multiple objects
-3D ROTATE quat(), 1, 2, 3
+DRAW3D ROTATE quat(), 1, 2, 3
 
 Notes:
   - Quaternion rotation avoids gimbal lock that can occur with Euler angles.
-  - The rotation is applied to the object's internal rotated vertices,
-  allowing cumulative rotations.
-  - To reset to original orientation, use 3D RESET.
+  - Each rotation starts from the reference vertices. To make the current
+  orientation the new reference, use DRAW3D RESET.
 
 ---
 
@@ -2996,7 +3006,7 @@ Sets rendering flags for specific faces of a 3D object.
 Parameters:
 
   Parameter  Description
-  n  Object number (1 to 8)
+  n  Object number (1 to 32)
   flag  Flag value (0 to 255)
   face  Starting face index
   count  Number of faces to set
@@ -3011,13 +3021,13 @@ Flag Bits:
 
 Example:
 ' Enable lighting for all 6 faces of a cube
-3D SET FLAGS 1, 8, 0, 6
+DRAW3D SET FLAGS 1, 8, 0, 6
 
 ' Hide faces 2 and 3
-3D SET FLAGS 1, 1, 2, 2
+DRAW3D SET FLAGS 1, 1, 2, 2
 
 ' Combine flags: lighting + inverted normal
-3D SET FLAGS 1, 12, 0, 1  ' 12 = 8 + 4
+DRAW3D SET FLAGS 1, 12, 0, 1  ' 12 = 8 + 4
 
 ---
 
@@ -3031,7 +3041,7 @@ Displays a 3D object on screen, clearing any previous display of that object.
 Parameters:
 
   Parameter  Description
-  n  Object number (1 to 8)
+  n  Object number (1 to 32)
   x  X position in 3D space (range -32766 to 32766)
   y  Y position in 3D space (range -32766 to 32766)
   z  Z position in 3D space (distance from camera)
@@ -3043,16 +3053,16 @@ Parameters:
 
 Example:
 ' Display object at position (0, 0, 200)
-3D SHOW 1, 0, 0, 200
+DRAW3D SHOW 1, 0, 0, 200
 
 ' Display showing all faces (no hidden face removal)
-3D SHOW 1, 0, 0, 200, 1
+DRAW3D SHOW 1, 0, 0, 200, 1
 
 ' Display with vertex-based depth sorting
-3D SHOW 1, 0, 0, 200, 0, 1
+DRAW3D SHOW 1, 0, 0, 200, 0, 1
 
 ' Wireframe with hidden-line removal (depth tested)
-3D SHOW 1, 0, 0, 200, 0, 2
+DRAW3D SHOW 1, 0, 0, 200, 0, 2
 
 Notes:
   - The previous position of the object is automatically cleared before
@@ -3067,7 +3077,7 @@ Notes:
   - In hidden-line mode, wireframe edges are depth-tested against visible
   faces.
   - To use hidden-line wireframe, create wireframe faces (fillcolour omitted
-  in 3D CREATE, or face fill set to no-fill).
+  in DRAW3D CREATE, or face fill set to no-fill).
   - Ensure edge colours are visible against the background (for example, avoid
   black edges on a black background).
   - Hidden-line mode is slower than solid rendering because it builds a depth
@@ -3083,17 +3093,17 @@ DRAW3D WRITE n, x, y, z [, nonormals] [, depthmode]
 Displays a 3D object on screen without clearing the previous display.
 
 Parameters:
-Same as 3D SHOW.
+Same as DRAW3D SHOW.
 
 Example:
 ' Draw object without clearing (useful for layering)
-3D WRITE 1, 0, 0, 200
+DRAW3D WRITE 1, 0, 0, 200
 
 Notes:
   - Use this when you want to overlay multiple objects or positions.
   - Does not update the bounding box for automatic clearing.
-  - depthmode=2 is supported for 3D WRITE on rp2350 builds, with the same
-  constraints as 3D SHOW.
+  - depthmode=2 is supported for DRAW3D WRITE on rp2350 builds, with the same
+  constraints as DRAW3D SHOW.
 
 ---
 
@@ -3105,7 +3115,7 @@ DRAW3D(DISTANCE n)
 Returns the average distance from the camera to all faces of object n.
 
 Syntax:
-d = 3D(DISTANCE n)
+d = DRAW3D(DISTANCE n)
 
 Notes:
   - This is useful for determining relative object positions for collision
@@ -3122,7 +3132,7 @@ DRAW3D(X n)
 Returns the X position where object n was last displayed.
 
 Syntax:
-x = 3D(X n)
+x = DRAW3D(X n)
 
 ---
 
@@ -3135,7 +3145,7 @@ Returns the maximum X coordinate of the bounding box for the last display of
 object n.
 
 Syntax:
-x = 3D(XMAX n)
+x = DRAW3D(XMAX n)
 
 ---
 
@@ -3148,7 +3158,7 @@ Returns the minimum X coordinate of the bounding box for the last display of
 object n.
 
 Syntax:
-x = 3D(XMIN n)
+x = DRAW3D(XMIN n)
 
 ---
 
@@ -3160,7 +3170,7 @@ DRAW3D(Y n)
 Returns the Y position where object n was last displayed.
 
 Syntax:
-y = 3D(Y n)
+y = DRAW3D(Y n)
 
 ---
 
@@ -3173,7 +3183,7 @@ Returns the maximum Y coordinate of the bounding box for the last display of
 object n.
 
 Syntax:
-y = 3D(YMAX n)
+y = DRAW3D(YMAX n)
 
 ---
 
@@ -3186,7 +3196,7 @@ Returns the minimum Y coordinate of the bounding box for the last display of
 object n.
 
 Syntax:
-y = 3D(YMIN n)
+y = DRAW3D(YMIN n)
 
 ---
 
@@ -3198,7 +3208,7 @@ DRAW3D(Z n)
 Returns the Z position where object n was last displayed.
 
 Syntax:
-z = 3D(Z n)
+z = DRAW3D(Z n)
 
 ---
 
@@ -5469,7 +5479,7 @@ box
 opens a pop-up list; touching an item selects it and closes the pop-up.
 
   Parameter  Description
-  #ref  Control reference number (1 ... OPTION CONTROLS - 1)
+  #ref  Control reference number (1 to nn inclusive)
   array$()  A one-dimensional string array holding the list items (see Array
   binding below)
   x, y  Top-left corner of the collapsed control
@@ -5511,11 +5521,10 @@ The control stores the 0-based index of the selected item, which you read
 with the CtrlVal function:
 
 i = CtrlVal(#1)              ' index of the selected item (-1 if the list is empty)
-item$ = fruit$(CtrlVal(#1))  ' the selected text (your program owns the array)
+IF i >= 0 THEN item$ = fruit$(i)  ' with OPTION BASE 0
 
 > The listbox reports the selection index, not the text. To obtain the text,
-> index your own array as shown above. This keeps the array under your
-control.
+> index your array as shown above. With OPTION BASE 1, use fruit$(i + 1).
 
 When the control is created, the selection defaults to item 0 (or -1 if the
 array is empty). Set the selection from your program with the CtrlVal command;
@@ -5660,7 +5669,7 @@ Creates a slider: a draggable thumb on a track for entering a continuous value
 by touch.
 
   Parameter  Description
-  #ref  Control reference number (1 ... OPTION CONTROLS - 1)
+  #ref  Control reference number (1 to nn inclusive)
   x, y  Top-left corner of the control
   w, h  Width and height of the control
   fc  Foreground colour (track fill and thumb) (default: last colour used)
@@ -8035,11 +8044,17 @@ Described with the rest of its family:  HELP MEMORY SET
 ~MEMORY SHARE CLIENT
 MEMORY SHARE CLIENT pio, sm, data_pin, clock_pin, address, count [, bus_width]
 
+Receive from a host on another board. Match the host's byte count and bus
+width. Keep the receive buffer allocated until STOP.
+
 Full details: MEMORY_SHARE_User_Manual.pdf
 
 ~MEMORY SHARE HOST
 MEMORY SHARE HOST pio, sm, data_pin, clock_pin, address, count [, clock_div [,
 bus_width]]
+
+Transmit to a client on another board. Use one role per board and PIO0 or
+PIO1. Keep the buffer allocated until STOP.
 
 Full details: MEMORY_SHARE_User_Manual.pdf
 
@@ -10803,10 +10818,11 @@ eg. OPTION PRINTSCREEN FORMAT PNG
 
 ~OPTION PROFILING
 OPTION PROFILING counts how often each command and each subroutine or function
-runs, and times the subroutines and functions, so that you can see where a
-program spends its time. The rest of this document describes the optimisations
-the interpreter applies to every program by itself, with nothing to switch on,
-so that you know which forms of a statement are already fast.
+runs, and on supported builds it times subroutines and functions, so that you
+can see where a program spends its time. The rest of this document describes
+the optimisations the interpreter applies to every program by itself, with
+nothing to switch on, so that you know which forms of a statement are already
+fast.
 
 Earlier versions also had a statement cache, OPTION TRACECACHE, with OPTION
 CACHE DEBUG and OPTION CACHE SUB. It was removed in V6.04.00: it rarely paid
@@ -12947,7 +12963,8 @@ Full details: Raycaster_User_Manual.pdf
 ~RAY SPRITE
 RAY SPRITE id, spritenum, x!, y!
 
-Place or update a billboard sprite in the world.
+Place or update a billboard sprite in the world. Use images of even width. Odd
+widths can misalign rows when rendering a billboard.
 
   Parameter  Description
   id  Raycaster sprite slot (0-31)
@@ -14256,7 +14273,8 @@ Full details: SPRITE_User_Manual.pdf
 ~SPRITE STATIC CLEAR
 SPRITE STATIC CLEAR
 
-Removes all static objects.
+Removes all static objects and the STINTERRUPT handler. Register the handler
+again after rebuilding the objects.
 
 ---
 
@@ -14307,6 +14325,8 @@ Parameters:
   rotation  Rotation/mirror value (0-7, default: 4)
 
 Notes:
+  - Modes 0-3 draw every pixel. Modes 4-7 skip transparent pixels. The default
+  is 4.
   - Does not store background or track position
   - Does not participate in collision detection
   - Use for static decorative elements
@@ -14364,9 +14384,11 @@ SPRITE(C, #n [, index])
 
 Returns collision information for sprite #n.
 
-Without index: Returns the number of collisions detected.
+Without index: Returns the number of collision entries for this sprite (up to
+three), or -1 if there are none.
 
-With index: Returns the sprite number or edge code for collision index.
+With index: Returns the sprite number, edge code or static object code for
+collision index.
 
 Edge Collision Codes:
   Code  Meaning
@@ -14374,18 +14396,18 @@ Edge Collision Codes:
   0xF2  Top edge
   0xF4  Right edge
   0xF8  Bottom edge
-  0x80-0xBF  Static object collision (object number = code AND 0x3F)
+  &H81-&HC0  Static object collision (object number = code AND &H7F)
 
 Example:
 num_collisions = SPRITE(C, #1)
 FOR i = 1 TO num_collisions
     collision = SPRITE(C, #1, i)
-    IF collision < 0x80 THEN
+    IF collision < &H80 THEN
         PRINT "Collided with sprite"; collision
-    ELSEIF collision >= 0xF0 THEN
+    ELSEIF collision >= &HF0 THEN
         PRINT "Hit screen edge"
     ELSE
-        PRINT "Hit static object"; collision AND &H3F
+        PRINT "Hit static object"; collision AND &H7F
     ENDIF
 NEXT
 
@@ -14440,7 +14462,9 @@ Full details: SPRITE_User_Manual.pdf
 ~SPRITE(S)
 SPRITE(S)
 
-Returns the sprite number that triggered the last collision interrupt.
+Returns the sprite number that triggered the last collision interrupt. For a
+whole-scene collision it returns 0. Read SPRITE(C, 0, i) to identify each
+affected sprite.
 
 ---
 
@@ -14473,8 +14497,8 @@ Full details: SPRITE_User_Manual.pdf
 ~SPRITE(T)
 SPRITE(T, #n)
 
-Returns the cumulative collision bitmask for sprite #n. Each bit represents a
-sprite that has collided (bit 0 = sprite 1, etc.).
+Returns the current sprite contact bitmask for sprite #n. Each bit represents
+a sprite in contact (bit 0 = sprite 1, etc.).
 
 Full details: SPRITE_User_Manual.pdf
 
@@ -14568,9 +14592,10 @@ Each statement on its own is a transaction: its changes are on the card, safe,
 when it ends. That takes about 20ms. Many changes together are much faster
 inside one transaction, which is written to the card once at its end:
 
+SQL EXEC "CREATE TABLE IF NOT EXISTS reading(t INTEGER, value REAL)"
 SQL EXEC "BEGIN"
 FOR i = 1 TO 1000
-  SQL EXEC "INSERT INTO reading(t, value) VALUES(?, ?)", i, v(i)
+  SQL EXEC "INSERT INTO reading(t, value) VALUES(?, ?)", i, i / 10
 NEXT i
 SQL EXEC "COMMIT"
 
@@ -14589,7 +14614,7 @@ a row from m; m.id is now its key
 Full details: SQL_Databases.pdf
 
 ~SQL OPEN
-SQL OPEN "B:/data/club.db"
+SQL OPEN "B:/club.db"
 
 ...
 SQL CLOSE
@@ -14796,8 +14821,9 @@ Full details: Stepper_Reference.pdf
 ~STEPPER GC
 STEPPER GC <gcode> [words...]
 
+Avoid G92. Its offset sign can send later moves to unintended positions.
 Executes a standard G-code command string.
-Supported codes: G0, G1, G2, G3, G4, G28, G61, G64, G90, G91, G92, M3, M5.
+Other codes: G0, G1, G2, G3, G4, G28, G61, G64, G90, G91, M3, M5.
 Supported words: X, Y, Z, A, F, I, J, K, R, P.
 M3/M5 and G4 are buffered and executed in-order with motion blocks.
 G28 homes specified X/Y/Z axes (A axis is not homed). The A word is ignored on
@@ -14867,9 +14893,10 @@ is enough.
 Full details: Stepper_Reference.pdf
 
 ~STEPPER GCODE
-STEPPER GCODE G0|G1|G2|G3|G4|G28|G61|G64|G90|G91|G92|M3|M5 [, X, x] [, Y, y]
-[, Z, z] [, A, a] [, F, feed] [, I, i] [, J, j] [, K, k] [, R, r] [, P, ms]
+STEPPER GCODE G0|G1|G2|G3|G4|G28|G61|G64|G90|G91|M3|M5 [, X, x] [, Y, y] [, Z,
+z] [, A, a] [, F, feed] [, I, i] [, J, j] [, K, k] [, R, r] [, P, ms]
 
+Avoid G92. Its offset sign can send later moves to unintended positions.
 Alternative syntax for adding motion commands to the buffer. All parameters
 must be comma separated. The A axis is rotary; A units are degrees and the A
 word is ignored on G2/G3 arcs.
@@ -14898,8 +14925,8 @@ G28 homes the X, Y and Z axes named (all the configured ones if none is named)
 to their minimum limit switches, which must be configured with STEPPER
 HWLIMITS. Each axis makes a fast approach at 50% of its maximum speed, pauses
 250 ms, then backs off slowly (5%) until the debounced switch clears, by
-home_backoff_mm. The hardware position is then zero and the G92 offsets are
-cleared. The A axis is not homed.
+home_backoff_mm. Homed axes are zeroed. All X, Y and Z offsets are cleared,
+even for axes that were not homed. A and its offset are unchanged.
 G28 drives the steps itself, not through the timer: its STEP pulses are 10 us
 long with 10 us of DIR set-up before the first. If a switch is not reached G28
 stops with 'Homing failed - limit not reached'.
@@ -14909,11 +14936,12 @@ Full details: Stepper_Reference.pdf
 ~STEPPER GS
 STEPPER GS string$
 
+Avoid G92. Its offset sign can send later moves to unintended positions.
 Executes a G-code command supplied as a string expression. Accepts any MMBasic
 string variable, literal, or expression and passes it to the same G-code
 parser as STEPPER GC.
 This is useful when G-code lines are constructed dynamically at runtime.
-Supported codes: G0, G1, G2, G3, G4, G28, G61, G64, G90, G91, G92, M3, M5.
+Other codes: G0, G1, G2, G3, G4, G28, G61, G64, G90, G91, M3, M5.
 Supported words: X, Y, Z, A, F, I, J, K, R, P.
 Example: STEPPER GS "G1 X" + STR$(x_pos) + " Y" + STR$(y_pos) + " F500"
 Example: STEPPER GS gcode$
@@ -15001,7 +15029,8 @@ Full details: Stepper_Reference.pdf
 ~STEPPER POSITION HOME
 STEPPER POSITION HOME
 
-Sets all axes to position 0 and clears G92 offsets.
+Zeros all four positions and offsets without moving the axes or checking limit
+switches.
 
 Full details: Stepper_Reference.pdf
 
@@ -15251,8 +15280,8 @@ Struct Save #filenumber, variable
 Struct Save #filenumber, array()
 Struct Save #filenumber, array(index)
 
-The file must be opened before using STRUCT SAVE. You manage the file opening
-and closing.
+Open the file before STRUCT SAVE and close it afterwards. The file holds raw
+bytes without type or dimension metadata. Use the same layout when loading.
 
 Syntax options for arrays:
   - array() - Saves the entire array
@@ -15734,8 +15763,8 @@ command.
 
   Parameter  Description
   id  Tilemap slot number
-  dest  Destination buffer: L (Layer), F (Framebuffer), N (Display), T (Top
-  layer - RP2350 VGA/HDMI), 2 (Framebuffer 2 - RP2350 VGA/HDMI)
+  dest  Destination buffer: L (Layer), F (Framebuffer), N (Display, VGA/HDMI
+  only), T (Top layer - RP2350 VGA/HDMI), 2 (Framebuffer 2 - RP2350 VGA/HDMI)
   viewX, viewY  Pixel offset into the world (viewport top-left corner,
   supports sub-tile precision)
   screenX, screenY  Where on the destination buffer to start drawing
@@ -15939,8 +15968,8 @@ Full details: TILEMAP_User_Manual.pdf
 ~TILEMAP(ATTR)
 TILEMAP(ATTR id, tileIndex)
 
-Returns the attribute flags for a given tile type. Returns 0 if no attribute
-table is loaded or the tile index is out of range.
+Returns the attribute flags for a tile type from 1 to 65535. Skip empty cells
+(tile 0). A valid tile without an attribute entry returns 0.
 
 a = TILEMAP(ATTR 1, 3)
 IF a AND SOLID THEN PRINT "Tile 3 is solid"
@@ -16824,7 +16853,7 @@ WII CLASSIC OPEN
 List them all with:  HELP WII CLASSIC*
 
 ~WII CLASSIC OPEN
-WII CLASSIC OPEN interrupt_handler [, button_mask]
+WII CLASSIC OPEN [interrupt_handler [, button_mask]]
 
 WII CLASSIC CLOSE
 
@@ -16838,7 +16867,7 @@ WII CLOSE
   trigger the interrupt. Default: all buttons.
 
 Errors:
-  - "SYSTEM I2C not configured" - call SYSTEM I2C first
+  - "SYSTEM I2C not configured" - set OPTION SYSTEM I2C at the prompt first
   - "Classic not connected" - I2C initialisation failed
   - "Device connected is a Nunchuck" - wrong device type
 
@@ -16892,13 +16921,18 @@ If only one LED is connected then a single integer should be used for 'value%'
 ~XMODEM
 XMODEM file transfer
 
+Use a new destination name at either end. Receiving opens the file for
+overwrite before the transfer finishes. XMODEM R without a filename
+replaces the program in memory and clears saved variables. XMODEM transfers
+whole 128-byte blocks, so a received file may contain trailing padding.
+
 ble_term implements XMODEM-CRC (128-byte packets) directly over
 the BLE link - no external file-transfer tool required. The
 workflow mirrors the Tera Term style but driven from the one window:
 
 Send a file to the Pico:
 1. At the MMBasic prompt, type:
-   XMODEM R progname
+   XMODEM R "prog.bas"
    The Pico starts emitting NAKs (you'll see them in the terminal).
 2. Press Ctrl-] then s. ble_term prompts:
    [xmodem-send] host file to send:
@@ -16910,7 +16944,7 @@ Send a file to the Pico:
 
 Receive a file from the Pico:
 1. At the MMBasic prompt, type:
-   XMODEM S progname
+   XMODEM S "prog.bas"
    The Pico starts sending packets.
 2. Press Ctrl-] then r. ble_term prompts for the host file to
    save into.

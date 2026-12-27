@@ -208,7 +208,7 @@ hottest allocations the interpreter makes.
 which calls the ROM's `flash_exit_xip` and so takes the QMI out of
 memory-mapped mode for the duration of the write: the PSRAM window at
 0x11000000 is as dead as the flash window. The SDK saves and restores the
-CS1 timing registers ([flash.c](../../pico-sdk/src/rp2_common/hardware_flash/flash.c#L116)),
+CS1 timing registers (`pico-sdk/src/rp2_common/hardware_flash/flash.c:116`),
 so PSRAM comes back afterwards, but nothing can read it meanwhile. Nothing
 does: every flash write in the firmware runs between `disable_interrupts_pico()`
 and `enable_interrupts_pico()`, so no interrupt handler runs during the
@@ -377,7 +377,7 @@ PSRAM against today's 6 MB, which Peter has said is acceptable.
 
 The SDK's poll backend initialises lwIP and btstack on the same async
 context in one `cyw43_arch_init`
-([cyw43_arch_poll.c](../../pico-sdk/src/rp2_common/pico_cyw43_arch/cyw43_arch_poll.c#L33)),
+(`pico-sdk/src/rp2_common/pico_cyw43_arch/cyw43_arch_poll.c:33`),
 and the Pico W examples run both. The experiment does exactly that: the WiFi
 block's `cyw43_arch_init_with_country` is the one init, followed by
 `WebConnect` and `bt_keyboard_init`; the Bluetooth host builds' own init
@@ -525,7 +525,7 @@ raycaster, turtle, FM, the structures and the transfers are all in.
 Facts:
 
 - The RP2350's XIP cache is 16 KB, two-way, 8-byte lines
-  ([xip_cache.h](../../pico-sdk/src/rp2_common/hardware_xip_cache/include/hardware/xip_cache.h#L63)),
+  (`pico-sdk/src/rp2_common/hardware_xip_cache/include/hardware/xip_cache.h:63`),
   shared by flash code, PSRAM data and the compiled stream in PSRAM. Code
   that hits it is faster than code in RAM (Peter, 2026-10-06); data in PSRAM
   competes with that code for the same lines.

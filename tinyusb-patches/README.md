@@ -21,7 +21,10 @@ tinyusb-patches\setup-tinyusb.bat     # Windows (runs the .sh via Git Bash)
 ```
 
 It fetches TinyUSB master at efab607b8 into `../tinyusb-master` and applies the
-five patches. To recreate the tree, delete `../tinyusb-master` and run it again.
+five patches. If you already have this patched tree, configure with
+`-DPICOMITE_TINYUSB_DIR=/absolute/path/to/tinyusb-master`. Before moving an existing
+`../tinyusb-master` aside to recreate the tree, check whether other builds
+use that directory.
 (Only that one commit is fetched; TinyUSB's `lib/` submodules are not needed
 for the PicoMite build.) A `../tinyusb-0.21` tree from an earlier setup is no
 longer used.

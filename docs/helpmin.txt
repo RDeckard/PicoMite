@@ -20,8 +20,9 @@ Indexes of every topic in this file:
     HELP COMMANDS     HELP FUNCTIONS    HELP OPTIONS
     HELP VARIABLES    HELP OBSOLETE
 
-This file is generated from the PicoMite User Manual, which carries the full
-description of every entry along with the tutorial chapters.
+On Pico 1 and Pico 2 W with this PicoCalc fork:
+    HELP CPU BOOTLOADER    Return to the SD menu
+    HELP CPU POWEROFF      Shutdown and editor drafts
 
 ~COMMANDS
 MMBasic commands
@@ -1442,12 +1443,12 @@ COS( number )
 Returns the cosine of the argument 'number' in radians.
 
 ~CPU
-CPU speed bounds
+CPU speed bounds for the Bluetooth builds
 
-The cyw43 wireless driver and btstack are polled from the main loop, as the
-WebMite polls its WiFi. At low CPU speeds, the per-event processing margin
-becomes too tight for sustained bidirectional traffic and the link
-destabilises.
+On PicoMiteBT the cyw43 wireless driver and btstack are polled from the main
+loop, as the WebMite polls its WiFi. At low CPU speeds, the per-event
+processing margin becomes too tight for sustained bidirectional traffic and
+the link destabilises.
 
 ~CPU BOOTLOADER
 CPU BOOTLOADER
@@ -1458,8 +1459,8 @@ work and close all files first.
 ~CPU POWEROFF
 CPU POWEROFF
 
-PICOCALC ONLY Shuts down the PicoCalc and discards unsaved work. Save your
-work and close all files before using this command.
+PICOCALC ONLY Shuts down the PicoCalc. Save your work and close all files
+first.
 
 ~CPU RESTART
 CPU RESTART
@@ -1831,8 +1832,8 @@ DRAW3D CLOSE ALL
 Closes all 3D objects and frees all associated memory.
 
 ~DRAW3D CREATE
-DRAW3D CREATE n, nv, nf, camera, vertex(), facecount(), faces(), colours() [,
-linecolour()] [, fillcolour()]
+DRAW3D CREATE n, nv, nf, camera, vertex(), facecount(), faces(), colours(),
+linecolour() [, fillcolour()]
 
 Creates a new 3D object in memory.
 
@@ -1859,7 +1860,9 @@ Sets the light source position and ambient lighting level for an object.
 ~DRAW3D RESET
 DRAW3D RESET n1 [, n2, n3, ...]
 
-Resets one or more 3D objects to their original (pre-rotation) state.
+Makes each object's current orientation the starting point for subsequent
+rotations. To return to the original orientation, apply an identity quaternion
+before changing the reference.
 
 ~DRAW3D RESTORE
 DRAW3D RESTORE n1 [, n2, n3, ...]
@@ -4553,13 +4556,15 @@ Described with the rest of its family:  HELP MEMORY SET
 ~MEMORY SHARE CLIENT
 MEMORY SHARE CLIENT pio, sm, data_pin, clock_pin, address, count [, bus_width]
 
-Full details: MEMORY_SHARE_User_Manual.pdf
+Receive from a host on another board. Match the host's byte count and bus
+width.
 
 ~MEMORY SHARE HOST
 MEMORY SHARE HOST pio, sm, data_pin, clock_pin, address, count [, clock_div [,
 bus_width]]
 
-Full details: MEMORY_SHARE_User_Manual.pdf
+Transmit to a client on another board. Use one role per board and PIO0 or
+PIO1.
 
 ~MEMORY SHARE STOP
 MEMORY SHARE STOP          ' stops both host and client
@@ -6469,10 +6474,11 @@ SCREEN_yyyymmdd_hhmmss.BMP or SCREEN_yyyymmdd_hhmmss.PNG.
 
 ~OPTION PROFILING
 OPTION PROFILING counts how often each command and each subroutine or function
-runs, and times the subroutines and functions, so that you can see where a
-program spends its time. The rest of this document describes the optimisations
-the interpreter applies to every program by itself, with nothing to switch on,
-so that you know which forms of a statement are already fast.
+runs, and on supported builds it times subroutines and functions, so that you
+can see where a program spends its time. The rest of this document describes
+the optimisations the interpreter applies to every program by itself, with
+nothing to switch on, so that you know which forms of a statement are already
+fast.
 
 Earlier versions also had a statement cache, OPTION TRACECACHE, with OPTION
 CACHE DEBUG and OPTION CACHE SUB. It was removed in V6.04.00: it rarely paid
@@ -7644,7 +7650,7 @@ draws:
 ~RAY SPRITE
 RAY SPRITE id, spritenum, x!, y!
 
-Place or update a billboard sprite in the world.
+Place or update a billboard sprite in the world. Use images of even width.
 
 ~RAY SPRITE CLEAR
 RAY SPRITE CLEAR
@@ -8267,7 +8273,8 @@ Defines or removes a static object.
 ~SPRITE STATIC CLEAR
 SPRITE STATIC CLEAR
 
-Removes all static objects.
+Removes all static objects and the STINTERRUPT handler. Register the handler
+again after rebuilding the objects.
 
 ~SPRITE STINTERRUPT
 SPRITE STINTERRUPT label
@@ -8330,7 +8337,8 @@ Returns the total number of sprites currently displayed.
 ~SPRITE(S)
 SPRITE(S)
 
-Returns the sprite number that triggered the last collision interrupt.
+Returns the sprite number that triggered the last collision interrupt. For a
+whole-scene collision it returns 0.
 
 ~SPRITE(ST COLLISION)
 SPRITE(ST, COLLISION)
@@ -8351,8 +8359,8 @@ Returns the X position of static object #n. Returns -1 if not defined.
 ~SPRITE(T)
 SPRITE(T, #n)
 
-Returns the cumulative collision bitmask for sprite #n. Each bit represents a
-sprite that has collided (bit 0 = sprite 1, etc.).
+Returns the current sprite contact bitmask for sprite #n. Each bit represents
+a sprite in contact (bit 0 = sprite 1, etc.).
 
 ~SPRITE(V)
 SPRITE(V, #n1, #n2)
@@ -8413,7 +8421,7 @@ SQL INSERT m
 a row from m; m.id is now its key
 
 ~SQL OPEN
-SQL OPEN "B:/data/club.db"
+SQL OPEN "B:/club.db"
 
 ... SQL CLOSE
 
@@ -8509,8 +8517,7 @@ STEPPER INIT.
 ~STEPPER GC
 STEPPER GC <gcode> [words...]
 
-Executes a standard G-code command string. Supported codes: G0, G1, G2, G3,
-G4, G28, G61, G64, G90, G91, G92, M3, M5.
+Avoid G92. Its offset sign can send later moves to unintended positions.
 
 ~STEPPER GC G28
 STEPPER GC G28                       ' run the homing cycle
@@ -8521,18 +8528,15 @@ followed by a slow refine pass; the slow pass will be below TCOOLTHRS and DIAG
 will not fire on it.
 
 ~STEPPER GCODE
-STEPPER GCODE G0|G1|G2|G3|G4|G28|G61|G64|G90|G91|G92|M3|M5 [, X, x] [, Y, y]
-[, Z, z] [, A, a] [, F, feed] [, I, i] [, J, j] [, K, k] [, R, r] [, P, ms]
+STEPPER GCODE G0|G1|G2|G3|G4|G28|G61|G64|G90|G91|M3|M5 [, X, x] [, Y, y] [, Z,
+z] [, A, a] [, F, feed] [, I, i] [, J, j] [, K, k] [, R, r] [, P, ms]
 
-Alternative syntax for adding motion commands to the buffer. All parameters
-must be comma separated.
+Avoid G92. Its offset sign can send later moves to unintended positions.
 
 ~STEPPER GS
 STEPPER GS string$
 
-Executes a G-code command supplied as a string expression. Accepts any MMBasic
-string variable, literal, or expression and passes it to the same G-code
-parser as STEPPER GC.
+Avoid G92. Its offset sign can send later moves to unintended positions.
 
 ~STEPPER HWLIMITS
 STEPPER HWLIMITS x_min, y_min, z_min [,x_max, y_max, z_max [,invert_mask]]
@@ -8574,7 +8578,8 @@ specified value.
 ~STEPPER POSITION HOME
 STEPPER POSITION HOME
 
-Sets all axes to position 0 and clears G92 offsets.
+Zeros all four positions and offsets without moving the axes or checking limit
+switches.
 
 ~STEPPER RECOVER
 STEPPER RECOVER
@@ -8974,8 +8979,8 @@ Sets the viewport position to an absolute world-pixel coordinate.
 ~TILEMAP(ATTR)
 TILEMAP(ATTR id, tileIndex)
 
-Returns the attribute flags for a given tile type. Returns 0 if no attribute
-table is loaded or the tile index is out of range.
+Returns the attribute flags for a tile type from 1 to 65535. Skip empty cells
+(tile 0).
 
 ~TILEMAP(COLLISION)
 TILEMAP(COLLISION id, x, y, w, h [, mask])
@@ -9508,7 +9513,7 @@ WII CLASSIC OPEN
 List them all with:  HELP WII CLASSIC*
 
 ~WII CLASSIC OPEN
-WII CLASSIC OPEN interrupt_handler [, button_mask]
+WII CLASSIC OPEN [interrupt_handler [, button_mask]]
 
 WII CLASSIC CLOSE
 
@@ -9542,9 +9547,8 @@ that the pin must be set to a digital output before this command is used.
 ~XMODEM
 XMODEM file transfer
 
-ble_term implements XMODEM-CRC (128-byte packets) directly over the BLE link -
-no external file-transfer tool required. The workflow mirrors the Tera Term
-style but driven from the one window:
+Use a new destination name at either end. Receiving opens the file for
+overwrite before the transfer finishes.
 
 ~XMODEM SEND
 XMODEM SEND

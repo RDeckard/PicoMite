@@ -1,6 +1,6 @@
 # vid2rgb121 — Video Converter for the PicoMite
 
-`vid2rgb121.py` converts an ordinary video file (mp4, mkv, avi, gif, mov…) into
+[vid2rgb121.py](../video/vid2rgb121.py) converts an ordinary video file (mp4, mkv, avi, gif, mov…) into
 frames a PicoMite HDMI/USB (or buffered‑TFT) can play, plus an optional
 soundtrack. A small companion BASIC player reads each frame straight into the
 framebuffer — no per‑pixel BASIC, no decoding in the interpreter.
@@ -54,6 +54,8 @@ binary. Check with `ffmpeg -version`.
 ---
 
 ## 3. Basic usage
+
+Run these examples from the [video folder](../video), which also contains the three BASIC players.
 
 ```bash
 python vid2rgb121.py INPUT OUTPUT [options]

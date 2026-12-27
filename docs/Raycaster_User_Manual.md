@@ -4,16 +4,18 @@
 
 The RAY command set provides a Wolfenstein 3D-style first-person renderer for the PicoMite MMBasic on RP2350. It renders textured walls, patterned floors and ceilings, full-colour billboard sprites, and includes built-in collision detection, ray casting for interaction, and a minimap overlay.
 
-The raycaster renders directly into the current framebuffer at whatever resolution is set by the active MODE command. It reads the system `HRes` and `VRes` at render time, so it is not limited to a single resolution. Mode 2 (320×240, 4-bit RGB121 colour) is recommended for best performance. The user is responsible for creating the framebuffer and copying it to the display.
+The raycaster renders into the current framebuffer using `HRes` and `VRes`.
+The VGA and HDMI examples use `MODE 2` (320×240, RGB121). On PicoCalc, omit
+`MODE 2`. Keep `FRAMEBUFFER CREATE`, `FRAMEBUFFER WRITE F` and `FRAMEBUFFER COPY F, N`.
 
-**Platform:** RP2350 only (PicoMite, PicoMiteVGA, HDMI).
+**Platform:** RP2350 builds with `RAYCASTER` enabled, including PICORP2350 and PICOCALC. WEBRP2350 omits it.
 
 ---
 
 ## Quick Start
 
 ```basic
-MODE 2
+MODE 2  ' VGA or HDMI only, omit on PicoCalc
 CLS
 ' A simple 4x4 map using string array: walls around the edge, open centre
 DIM m$(3) LENGTH 4
@@ -72,18 +74,18 @@ The array is stored row by row: element `y * w + x` corresponds to map cell (x, 
 
 ### RAY MAP w, h, map$()
 
-Define the world grid using a string array (memory-efficient form).
+Define the world grid using a string array. For 256 columns, use an integer array.
 
 | Parameter | Description |
 |-----------|-------------|
-| `w` | Map width in cells (1–256) |
+| `w` | Map width in cells (1–255) |
 | `h` | Map height in cells (1–256) |
 | `map$()` | 1D string array with at least `h` elements, each string at least `w` characters |
 
 Each character in the string represents one map cell:
 - **`'0'`** = empty (passable space)
 - **`'1'`–`'9'`** = wall types 1–9
-- **`'A'`–`'Z'`** (or `'a'`–`'z'`) = wall types 10–35
+- **`'A'`–`'V'`** (or `'a'`–`'v'`) = wall types 10–31. W–Z and w–z are clamped to 31.
 
 This form uses **1 byte per cell** for both the program definition and variable storage, compared to 8 bytes per cell for the integer array form. For a 57×51 map this saves over 20 KB of RAM.
 
@@ -199,7 +201,7 @@ Useful for "use" buttons, shooting mechanics, proximity checks, or finding what 
 
 ### RAY SPRITE id, spritenum, x!, y!
 
-Place or update a billboard sprite in the world.
+Place or update a billboard sprite in the world. Use images of even width. Odd widths can misalign rows when rendering a billboard.
 
 | Parameter | Description |
 |-----------|-------------|
@@ -494,7 +496,7 @@ The minimap shows door state: brown when closed, yellow when partially open, emp
 ## Typical Game Loop
 
 ```basic
-MODE 2
+MODE 2  ' VGA or HDMI only, omit on PicoCalc
 CLS
 ' ... define map string or integer array ...
 FRAMEBUFFER CREATE
@@ -654,7 +656,7 @@ Total overhead for a typical 57×51 map at 320×240: approximately **6.5 KB** pl
 
 ### Compilation
 
-The raycaster is compiled with `-Os` (optimise for size) across all RP2350 build variants. It is conditionally included via `#ifdef rp2350` in `AllCommands.h` and `CMakeLists.txt`.
+The `RAYCASTER_VARIANTS` list in [CMakeLists.txt](../CMakeLists.txt) selects the builds with `RAYCASTER`. [AllCommands.h](../AllCommands.h) uses that flag to register the command.
 
 ---
 
@@ -673,7 +675,7 @@ The following program demonstrates all raycaster features in a continuous automa
 ' Press ESC at any time to quit
 ' ============================================================
 OPTION EXPLICIT
-MODE 2
+MODE 2  ' VGA or HDMI only, omit on PicoCalc
 CLS
 
 ' ---- Map dimensions ----

@@ -35,7 +35,8 @@ pdf.chapter_title('1.', 'Overview')
 pdf.chapter_body(
     "The STEPPER command provides a comprehensive system for controlling up to 4 stepper motor axes (X, Y, Z, and a rotary A axis) "
     "with support for G-code execution, acceleration planning, and hardware limit switches. "
-    "It uses a dedicated 100kHz interrupt timer for smooth pulse generation. It is in the RP2350 versions only."
+    "It uses a dedicated 100kHz interrupt timer for smooth pulse generation. It is in the RP2350 versions only. "
+    "Avoid G92. Its offset sign can send later moves to unintended positions."
 )
 
 # 2. Initialization & Configuration
@@ -194,8 +195,9 @@ pdf.cell(0, 10, '3.1 G-Code Execution', 0, 1)
 pdf.code_block("STEPPER GC <gcode> [words...]")
 pdf.set_font('Helvetica', '', 11)
 pdf.multi_cell(0, 5,
+    "Avoid G92. Its offset sign can send later moves to unintended positions.\n"
     "Executes a standard G-code command string.\n"
-    "Supported codes: G0, G1, G2, G3, G4, G28, G61, G64, G90, G91, G92, M3, M5.\n"
+    "Other codes: G0, G1, G2, G3, G4, G28, G61, G64, G90, G91, M3, M5.\n"
     "Supported words: X, Y, Z, A, F, I, J, K, R, P.\n"
     "M3/M5 and G4 are buffered and executed in-order with motion blocks.\n"
     "G28 homes specified X/Y/Z axes (A axis is not homed). The A word is ignored on G2/G3 arcs.\n"
@@ -213,19 +215,21 @@ pdf.ln(2)
 pdf.code_block("STEPPER GS string$")
 pdf.set_font('Helvetica', '', 11)
 pdf.multi_cell(0, 5,
+    "Avoid G92. Its offset sign can send later moves to unintended positions.\n"
     "Executes a G-code command supplied as a string expression. Accepts any MMBasic string "
     "variable, literal, or expression and passes it to the same G-code parser as STEPPER GC.\n"
     "This is useful when G-code lines are constructed dynamically at runtime.\n"
-    "Supported codes: G0, G1, G2, G3, G4, G28, G61, G64, G90, G91, G92, M3, M5.\n"
+    "Other codes: G0, G1, G2, G3, G4, G28, G61, G64, G90, G91, M3, M5.\n"
     "Supported words: X, Y, Z, A, F, I, J, K, R, P.\n"
     "Example: STEPPER GS \"G1 X\" + STR$(x_pos) + \" Y\" + STR$(y_pos) + \" F500\"\n"
     "Example: STEPPER GS gcode$"
 )
 pdf.ln(2)
 
-pdf.code_block("STEPPER GCODE G0|G1|G2|G3|G4|G28|G61|G64|G90|G91|G92|M3|M5 [, X, x] [, Y, y] [, Z, z] [, A, a] [, F, feed] [, I, i] [, J, j] [, K, k] [, R, r] [, P, ms]")
+pdf.code_block("STEPPER GCODE G0|G1|G2|G3|G4|G28|G61|G64|G90|G91|M3|M5 [, X, x] [, Y, y] [, Z, z] [, A, a] [, F, feed] [, I, i] [, J, j] [, K, k] [, R, r] [, P, ms]")
 pdf.set_font('Helvetica', '', 11)
 pdf.multi_cell(0, 5, 
+    "Avoid G92. Its offset sign can send later moves to unintended positions.\n"
     "Alternative syntax for adding motion commands to the buffer. "
     "All parameters must be comma separated. The A axis is rotary; A units are degrees and the A word is ignored on G2/G3 arcs.\n"
     "G4 uses P in milliseconds (for example: STEPPER GCODE G4, P, 500).\n"
@@ -267,8 +271,8 @@ pdf.multi_cell(0, 5,
     "G28 homes the X, Y and Z axes named (all the configured ones if none is named) to their minimum limit "
     "switches, which must be configured with STEPPER HWLIMITS. Each axis makes a fast approach at 50% of its "
     "maximum speed, pauses 250 ms, then backs off slowly (5%) until the debounced switch clears, by "
-    "home_backoff_mm. The hardware position is then zero and the G92 offsets are cleared. The A axis is not "
-    "homed.\n"
+    "home_backoff_mm. Homed axes are zeroed. All X, Y and Z offsets are cleared, even for axes "
+    "that were not homed. A and its offset are unchanged.\n"
     "G28 drives the steps itself, not through the timer: its STEP pulses are 10 us long with 10 us of DIR "
     "set-up before the first. If a switch is not reached G28 stops with "
     "'Homing failed - limit not reached'."
@@ -279,7 +283,7 @@ pdf.set_font('Helvetica', 'B', 11)
 pdf.cell(0, 10, '3.5 Manual Positioning', 0, 1)
 pdf.code_block("STEPPER POSITION HOME")
 pdf.set_font('Helvetica', '', 11)
-pdf.multi_cell(0, 5, "Sets all axes to position 0 and clears G92 offsets.")
+pdf.multi_cell(0, 5, "Zeros all four positions and offsets without moving the axes or checking limit switches.")
 pdf.ln(2)
 
 pdf.code_block("STEPPER POSITION axis, position")
@@ -420,7 +424,7 @@ pdf.chapter_body(
     "Euclidean distance and A is clamped against its max velocity if it would otherwise exceed it.\n"
     "- For A-only moves (no change in X, Y, or Z), the F word is treated as deg/min over |dA|.\n"
     "- The A word is ignored on G2/G3 arc commands.\n"
-    "- G92 A<value> is supported and sets the A workspace offset."
+    "- Avoid G92 on A as well. The same offset sign error applies."
 )
 
 pdf.ln(5)

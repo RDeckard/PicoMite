@@ -58,13 +58,22 @@ bytes of `.text` with **no relocations and no undefined symbols** (checked with
 
 ## Running it
 
-    set PC3_PORT=COM17
-    python savetest.py --baseline     before the change: records baseline.txt
-    python savetest.py --check        after: diffs against it, non-zero on any difference
+Back up the program, library and `A:/fixture.bas` on your test board.
+The script deletes the library before looking for a free flash slot.
+It stops if none is free. On a completed run it erases the snapshot
+from the chosen slot.
 
-Every figure must be identical. A program cannot checksum the memory it is
-running from, so the driver snapshots the region with `FLASH SAVE 1` and
-`sig.bas` reads it back from the slot.
+In Windows Command Prompt, select the board's actual port and run the
+baseline once before the change. This replaces `baseline.txt`.
+
+```bat
+set PC3_PORT=COM17
+python savetest.py --baseline
+```
+
+After the change, run `python savetest.py --check`. The driver saves
+the running program to the selected slot so `sig.bas` can read it back.
+Every figure must match the baseline.
 
 ## The files
 

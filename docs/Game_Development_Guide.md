@@ -22,13 +22,15 @@ The first decision is your display output and resolution. This determines availa
 
 ### VGA / HDMI Output
 
+These dimensions assume 640×480 output. Available modes depend on the build.
+
 | Mode | Resolution | Colours | Best For |
 |------|-----------|---------|----------|
 | MODE 1 | 640×480 | 2 (per tile, 16 palette) | Text-heavy games, retro style |
 | MODE 2 | 320×240 | 16 (RGB121) | **Recommended for most games** |
 | MODE 3 | 640×480 | 16 (RGB121) | Higher-res sprite games |
-| MODE 4 | 800×600 | 2 | Large monochrome games |
-| MODE 5 | 1024×768 | 2 | Large monochrome games |
+| MODE 4 | 320×240 | RGB555 | True-colour graphics |
+| MODE 5 | 320×240 | 256 | Indexed graphics |
 
 **MODE 2 (320×240, 16 colours)** is the sweet spot for game development. It provides a full 16-colour RGB121 palette, fast framebuffer operations, and is the recommended mode for the TILEMAP and RAY engines.
 
@@ -816,7 +818,9 @@ For rows that each scroll at their own speed (parallax bands, a rippling reflect
 
 ## Approach 2: Tile Map Games
 
-The TILEMAP engine (every build, the RP2040 ones included; the WebMite builds have the `TILEMAP` command but not the `TILEMAP()` function, so they cannot read tiles or test collisions) is designed for **2D scrolling worlds** — platformers, top-down adventure games, puzzle games, and anything with a tile-based world. It provides hardware-accelerated rendering of large maps with sub-tile smooth scrolling.
+The [TILEMAP engine](TILEMAP_User_Manual.md) is designed for **2D scrolling worlds** — platformers, top-down adventure games, puzzle games, and anything with a tile-based world. It provides hardware-accelerated rendering of large maps with sub-tile smooth scrolling.
+
+Check that your build has the `TILEMAP()` function before using the collision examples. It is omitted on WEB, WEBRP2350 and PICOCALC builds. The Pico 1 and Pico 2 W SD menu builds include it.
 
 ### Why Use TILEMAP?
 
@@ -830,7 +834,7 @@ Drawing a 320×240 viewport with 16×16 tiles requires rendering ~336 tiles per 
 FLASH LOAD IMAGE 1, "tileset.bmp"
 ```
 
-Image slots 1-3 are flash. On a board with PSRAM, slots 4-8 are the RAM slots 1-5: the same command loads them, `BLIT FLASH`, `TILEMAP` and `MM.INFO(FLASH ADDRESS)` take the same slot number, and nothing else changes. A RAM image loads faster and wears no flash, but it is cleared at every reset, so load it at every start (with `O`, since the slot may still hold it after a `RUN`). Use a constant for the slot number and the choice is one edit.
+Image slots 1-3 are flash. On a board with PSRAM, slots 4-8 are the RAM slots 1-5: the same command loads them, `BLIT FLASH`, `TILEMAP` and `MM.INFO(FLASH ADDRESS)` take the same slot number, and nothing else changes. A RAM image loads faster and wears no flash, but it is cleared at every reset, so load it at every start after checking `RAM LIST`. Images share slots with programs. Use `O` only for a slot reserved for this game. Use a constant for the slot number and the choice is one edit.
 
 **Step 2: Define the map in DATA statements:**
 
@@ -903,6 +907,7 @@ The TILEMAP engine includes attribute-based collision — define what each tile 
 ```basic
 ' Movement with solid-tile blocking
 CONST SOLID = &b0001
+CONST COLLECT = &b1000
 newX% = px% + speed%
 IF TILEMAP(COLLISION 1, newX%, py%, 14, 22, SOLID) = 0 THEN
   px% = newX%        ' No solid obstacle — allow movement
@@ -914,12 +919,11 @@ IF TILEMAP(COLLISION 1, px%, newY%, 14, 22, SOLID) = 0 THEN
   py% = newY%        ' Falling
 ELSE
   velY% = 0          ' Landed
-  py% = (newY% \ 16) * 16 - 22   ' Snap to tile boundary
+  py% = ((newY% + 21) \ 16) * 16 - 22   ' Snap to tile boundary
 ENDIF
 
 ' Collectible pickup
-t% = TILEMAP(TILE 1, px% + 8, py% + 12)
-IF t% > 0 AND (TILEMAP(ATTR 1, t%) AND COLLECT) THEN
+IF TILEMAP(COLLISION 1, px% + 8, py% + 12, 1, 1, COLLECT) THEN
   TILEMAP SET 1, (px% + 8) \ 16, (py% + 12) \ 16, 0   ' Remove coin
   score% = score% + 100
 ENDIF
@@ -1032,7 +1036,7 @@ m$(1) = "100000000000000000000000000001000000000000000000000000001"
 ' ... etc ...
 ```
 
-Characters `0`=empty, `1`–`9`=wall types 1–9, `A`–`Z`=wall types 10–35.
+Characters `0`=empty, `1`–`9`=wall types 1–9, `A`–`V`=wall types 10–31. `W`–`Z` are clamped to 31.
 
 ### Wall Customisation
 
@@ -1116,7 +1120,7 @@ The DRAW3D system provides **quaternion-based 3D rendering** for displaying and 
 
 ### Key Features
 
-- Up to 8 objects, 3 cameras
+- Up to 32 objects, 3 cameras
 - Quaternion rotation (no gimbal lock)
 - Depth-sorted face rendering
 - Surface normal hidden-face removal
@@ -1128,7 +1132,8 @@ The DRAW3D system provides **quaternion-based 3D rendering** for displaying and 
 Objects are defined by vertices, faces, and colours:
 
 ```basic
-DIM vertex(7, 2) AS FLOAT       ' 8 vertices × 3 coordinates
+OPTION BASE 0
+DIM vertex(2, 7) AS FLOAT       ' 8 vertices × 3 coordinates
 DIM facecount(5) AS INTEGER     ' 6 faces (cube)
 DIM faces(23) AS INTEGER        ' 6 faces × 4 vertices each
 DIM colours(6) AS INTEGER       ' Colour palette
@@ -1137,8 +1142,8 @@ DIM fillcolour(5) AS INTEGER    ' Fill colour per face
 
 ' ... fill arrays with vertex/face data ...
 
-3D CAMERA 1, 400                ' Set up camera (viewplane distance = 400)
-3D CREATE 1, 8, 6, 1, vertex(), facecount(), faces(), colours(), linecolour(), fillcolour()
+DRAW3D CAMERA 1, 400                ' Set up camera (viewplane distance = 400)
+DRAW3D CREATE 1, 8, 6, 1, vertex(), facecount(), faces(), colours(), linecolour(), fillcolour()
 ```
 
 ### Rotation with Quaternions
@@ -1152,16 +1157,15 @@ quat(2) = SIN(angle!/2)         ' y (rotate around Y axis)
 quat(3) = 0                     ' z
 quat(4) = 1                     ' magnitude
 
-3D RESET 1                      ' Reset to original orientation
-3D ROTATE quat(), 1             ' Apply rotation
-3D SHOW 1, 0, 0, 200            ' Display at (0, 0, z=200)
+DRAW3D ROTATE quat(), 1             ' Apply rotation
+DRAW3D SHOW 1, 0, 0, 200            ' Display at (0, 0, z=200)
 ```
 
 ### Lighting
 
 ```basic
-3D LIGHT 1, -100, 100, -50, 30  ' Light position + 30% ambient
-3D SET FLAGS 1, 8, 0, 6         ' Enable lighting on all 6 faces
+DRAW3D LIGHT 1, -100, 100, -50, 30  ' Light position + 30% ambient
+DRAW3D SET FLAGS 1, 8, 0, 6         ' Enable lighting on all 6 faces
 ```
 
 ---
@@ -1175,11 +1179,11 @@ MMBasic provides a complete set of drawing primitives that are essential for bac
 | Command | Description |
 |---------|-------------|
 | `PIXEL x, y, colour` | Set/read individual pixels |
-| `LINE (x1,y1)-(x2,y2), colour, width` | Lines with variable width |
+| `LINE x1, y1, x2, y2, width, colour` | Lines with variable width |
 | `BOX x, y, w, h, linewidth, colour, fill` | Rectangles |
 | `RBOX x, y, w, h, radius, colour, fill` | Rounded rectangles |
-| `CIRCLE x, y, r, linewidth, colour, fill` | Circles and ellipses |
-| `ARC x, y, r, start, end, colour` | Arcs and wedges |
+| `CIRCLE x, y, r, linewidth, aspect, colour, fill` | Circles and ellipses |
+| `ARC x, y, inner, outer, start, end, colour` | Arcs and wedges |
 | `TRIANGLE x0,y0,x1,y1,x2,y2, colour, fill` | Triangles |
 | `POLYGON n, x(), y(), colour, fill` | N-sided polygons |
 | `BEZIER x0,y0,x1,y1,x2,y2,x3,y3, colour` | Bezier curves |
@@ -1206,7 +1210,7 @@ NEXT i%
 
 **Radar/minimap:**
 ```basic
-CIRCLE radar_x%, radar_y%, 30, 1, RGB(GREEN)
+CIRCLE radar_x%, radar_y%, 30, 1, 1, RGB(GREEN)
 FOR i% = 0 TO num_enemies%
   dx% = enemy_x%(i%) - player_x%
   dy% = enemy_y%(i%) - player_y%
@@ -1248,9 +1252,10 @@ BLIT FLASH 2, F, 0, 0, 250, 5, 64, 16, 0           ' UI element with transparenc
 
 `FLASH LOAD IMAGE` erases and rewrites a whole flash slot. That takes a
 noticeable moment and wears the flash, so a game that does it on every run pays
-for it every run. Write the slot once, then check it. (A RAM slot, 4-8 on a
-board with PSRAM, is the opposite case: it is cleared at every reset, so load
-it every run with `O` and skip the checks below.)
+for it every run. Check `FLASH LIST` or `RAM LIST` first. Choose a free slot or
+back up its contents. Write a flash slot once, then check it. On boards with
+PSRAM, image slots 4–8 share RAM slots 1–5 with programs. Check for an existing
+program even after `RUN`. Use `O` only if you intend to replace the contents.
 
 The check is built in: **without `OVERWRITE`, `FLASH LOAD IMAGE` refuses with
 "Already programmed" when the slot is in use.** A skipped error is therefore the
@@ -1280,7 +1285,7 @@ A flash image begins with its own dimensions, so start there:
 LOCAL a
 a = MM.INFO(FLASH ADDRESS slot)
 IF PEEK(WORD a) <> wantW OR PEEK(WORD a + 4) <> wantH THEN
-  ERROR "FLASH ERASE " + STR$(slot) + ", then run again"
+  ERROR "Slot in use. Check FLASH LIST and choose a free slot."
 ENDIF
 ```
 
@@ -1401,37 +1406,39 @@ plan another way to test it automatically.
 Full USB gamepad support with up to 4 controllers, including PS4 special features:
 
 ```basic
-' Set up gamepad interrupt
-GAMEPAD INTERRUPT ENABLE my_handler
+' Example for a PS4 controller on channel 3
+GAMEPAD INTERRUPT ENABLE 3, my_handler
+GAMEPAD COLOUR 3, RGB(RED)
+' ... game loop ...
+END
 
-my_handler:
-  ' Read gamepad state
-  IRETURN
-
-' PS4 rumble
-GAMEPAD HAPTIC 1, 128, 255         ' Left motor half, right motor full
-
-' PS4 light bar
-GAMEPAD COLOUR 1, RGB(RED)
+SUB my_handler
+  buttons% = DEVICE(GAMEPAD 3, B)
+END SUB
 ```
 
 ### Wii Controllers via I2C
 
+Configure [system I2C](Game_Input_Devices_Manual.md) at the prompt first. Open one controller at a time.
+
 **Nunchuk** — joystick + accelerometer + 2 buttons:
 ```basic
-WII NUNCHUCK OPEN d_pin, c_pin
-' Read joystick: variables set by OPEN
+WII NUNCHUCK OPEN
+jx = DEVICE(NUNCHUCK JX)
 ```
 
 **Classic Controller** — full gamepad with dual sticks and 12+ buttons:
 ```basic
-WII CLASSIC OPEN d_pin, c_pin
+WII CLASSIC OPEN
+buttons% = DEVICE(WII B)
 ```
 
 ### IR Remote Control
 
 ```basic
 IR dev%, cmd%, ir_handler
+' ... game loop ...
+END
 
 ir_handler:
   ' dev% and cmd% contain the received Sony SIRC code
@@ -1450,8 +1457,7 @@ IF TOUCH(DOWN) THEN handle_touch x%, y%
 ### Mouse (USB Keyboard Builds)
 
 ```basic
-MOUSE OPEN
-MOUSE INTERRUPT ENABLE mouse_handler
+MOUSE INTERRUPT ENABLE 2, mouse_handler   ' USB mouse on channel 2
 ```
 
 ---
@@ -1742,7 +1748,7 @@ END
 
 ### Performance Tips
 
-1. **Use MODE 2 (320×240)** — half the pixels of MODE 3, twice the speed
+1. **Use MODE 2 (320×240)** — one quarter as many pixels as MODE 3 at 640×480 output
 2. **Use FRAMEBUFFER** — always double-buffer to avoid flicker
 3. **Use SPRITE NEXT/MOVE** — batch sprite movements are faster than individual SHOW calls
 4. **Pre-load assets into flash** — `FLASH LOAD IMAGE` eliminates SD card access during gameplay
@@ -1897,6 +1903,8 @@ These systems can be combined. For example:
 
 ## Example: Minimal Platformer Skeleton
 
+Add the `ReadKeys`, `Held` and `Pressed` routines and their array declarations from Input Handling. Supply the remaining map rows. Choose a free image slot before loading the tiles.
+
 ```basic
 OPTION EXPLICIT
 MODE 2 : CLS
@@ -1910,8 +1918,8 @@ CONST GRAVITY! = 0.5
 CONST JUMP_VEL! = -6.0
 
 DIM INTEGER score%
-DIM FLOAT px!, py!, vx!, vy!
-DIM INTEGER onGround%
+DIM FLOAT px!, py!, vx!, vy!, newX!, newY!
+DIM INTEGER onGround%, camX%, camY%
 px! = 32 : py! = 100 : score% = 0
 
 ' --- Create tilemap ---
@@ -1953,9 +1961,7 @@ DO
   ENDIF
 
   ' Collectibles
-  DIM INTEGER t%
-  t% = TILEMAP(TILE 1, INT(px!) + 7, INT(py!) + 8)
-  IF t% > 0 AND (TILEMAP(ATTR 1, t%) AND COLLECT) THEN
+  IF TILEMAP(COLLISION 1, INT(px!) + 7, INT(py!) + 8, 1, 1, COLLECT) THEN
     TILEMAP SET 1, (INT(px!) + 7) \ 16, (INT(py!) + 8) \ 16, 0
     score% = score% + 100
   ENDIF
@@ -1974,7 +1980,7 @@ DO
 
   PAUSE 16
 
-LOOP UNTIL INKEY$ = CHR$(27)
+LOOP UNTIL Held(27)
 
 TILEMAP CLOSE
 FRAMEBUFFER CLOSE

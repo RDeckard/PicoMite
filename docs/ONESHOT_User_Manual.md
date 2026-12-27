@@ -8,7 +8,7 @@ Will configure a background one-shot pulse generator.
 
 When the selected trigger edge is detected on 'triggerPin', MMBasic starts a delay of 'prePulseDelay' microseconds, then toggles 'outputPin'.  After 'pulseWidth' microseconds it toggles 'outputPin' again.  This creates a pulse in the opposite sense to the output pin's idle state.
 
-An optional 'quiescentPeriod' (microseconds) can be supplied.  If present, ONESHOT will ignore retriggers for that period after the pulse completes.
+An optional 'quiescentPeriod' (microseconds) can be supplied.  In standard mode, ONESHOT will ignore retriggers for that period after the pulse completes.
 
 'sense' selects the trigger edge transition and can be POSITIVE (also RISING) or NEGATIVE (also FALLING).  Triggering is edge based (transition), not level-state based.
 

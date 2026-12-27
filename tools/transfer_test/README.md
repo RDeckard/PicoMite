@@ -2,8 +2,12 @@
 
 Test scripts for a PicoMite's file transfers, kept from the `ymodem-uart`
 branch when YMODEM was removed (18 December 2026). They run on the PC, with
-the repository's `.venv-1` Python (`pyserial`), and talk to a board over its
+Python 3 and `pyserial`, and talk to a board over its
 serial console and, for TFTP, its WiFi.
+
+Use a test board and spare card. Back up the program and files first.
+The tests can write and delete files on A: and B:. Check the target port,
+host and file paths before running a script.
 
 | Script | What it does |
 |---|---|
