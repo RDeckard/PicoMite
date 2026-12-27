@@ -142,7 +142,7 @@ uint32_t getFreeProgramSpace()
 extern int busfault;
 // #include "pico/stdio_usb/reset_interface.h"
 const char *OrientList[] = {"LANDSCAPE", "PORTRAIT", "RLANDSCAPE", "RPORTRAIT"};
-const char *KBrdList[] = {"", "US", "FR", "GR", "IT", "BE", "UK", "ES"};
+const char *KBrdList[] = {"", "US", "FR", "GR", "IT", "BE", "UK", "ES", "BR"};
 extern const void *const CallTable[];
 struct s_inttbl inttbl[NBRINTERRUPTS];
 unsigned char *InterruptReturn;
@@ -487,12 +487,10 @@ void MIPS16 cmd_sort(void)
     if (argc >= 5 && *argv[4])
         flags = getint(argv[4], 0, 7);
     if (argc >= 7 && *argv[6])
-        startpoint = getint(argv[6], g_OptionBase, size + g_OptionBase);
-    size -= startpoint;
+        startpoint = getint(argv[6], g_OptionBase, size + g_OptionBase) - g_OptionBase; // (from 0, before the size is taken
+    size -= startpoint;                                                                 // from it: issue #185)
     if (argc == 9)
-        size = getint(argv[8], 1, size + 1 + g_OptionBase) - 1;
-    if (startpoint)
-        startpoint -= g_OptionBase;
+        size = getint(argv[8], 1, size + 1) - 1;
     if (a3float != NULL)
     {
         a3float += startpoint;
@@ -866,9 +864,9 @@ void MIPS16 cmd_longString(void)
         getcsargs(&tp, 5);
         if (argc != 5)
             StandardError(2);
-        j = (parseintegerarray(argv[0], &dest, 1, 1, NULL, true, NULL) - 1) * 8 - 1;
+        j = (parseintegerarray(argv[0], &dest, 1, 1, NULL, true, NULL) - 1) * 8;
         q = (uint8_t *)&dest[1];
-        p = getint(argv[2], g_OptionBase, j - g_OptionBase);
+        p = getint(argv[2], g_OptionBase, j - 1 + g_OptionBase); // (j bytes, counted from OPTION BASE: issue #185)
         nbr = getint(argv[4], 0, 255);
         q[p - g_OptionBase] = nbr;
         return;
@@ -1362,20 +1360,25 @@ void cmd_lmid(void)
     start--;                             // position 1 is the array position 0
     cmdline = GetAssignedValue(cmdline); // the '=' after the closing bracket (issue #101)
     char *value = (char *)getstring(cmdline);
+    int len = value[0];
     if (num == -1)
-        num = value[0];
+    { // no length: as many characters as the value has, up to the end of the longstring (as MID$: issue #183)
+        if (len > currentlength - start)
+            len = currentlength - start;
+        num = len;
+    }
     p = (unsigned char *)&value[1];
-    if (num == value[0])
+    if (num == len)
         memcpy(&lsStart[start], p, num); // simple substitution
     else
     {
-        int change = value[0] - num;
+        int change = len - num;
         if (currentlength + change > totalsize)
             error("String too long");
         // first move the original after the insertion to it's new position
-        memmove(&lsStart[start + value[0]], &lsStart[start + num], currentlength - (start + num)); // only the bytes after the section move
+        memmove(&lsStart[start + len], &lsStart[start + num], currentlength - (start + num)); // only the bytes after the section move
         dest[0] += change;
-        memcpy(&lsStart[start], p, value[0]);
+        memcpy(&lsStart[start], p, len);
     }
 }
 void parselongAES(uint8_t *p, int ivadd, uint8_t *keyx, uint8_t *ivx, int64_t **inint, int64_t **outint)
@@ -1465,6 +1468,8 @@ void parselongAES(uint8_t *p, int ivadd, uint8_t *keyx, uint8_t *ivx, int64_t **
     parseintegerarray(argv[2], &a2int, 2, 1, NULL, false, NULL);
     if (*a2int % 16)
         error("input must be multiple of 16 elements long");
+    if (*a2int < (ivadd < 0 ? 16 : 0)) // DECRYPT CBC and CTR take the 16 bytes of the initialisation vector off (issue #183)
+        error("input must be at least 16 elements long");
     *inint = a2int;
     card3 = parseintegerarray(argv[4], &a3int, 3, 1, NULL, false, NULL);
     if ((card3 - 1) * 8 < *a2int + ivadd)
@@ -1511,7 +1516,7 @@ void fun_linputstr(void)
         SyntaxError();
     j = (parseintegerarray(argv[0], &dest, 1, 1, NULL, true, NULL) - 1) * 8;
     q = (uint8_t *)&dest[1];
-    nbr = getint(argv[4], g_OptionBase, j - g_OptionBase);
+    nbr = getint(argv[4], 0, j); // a count, not a position: OPTION BASE is not in it (issue #185)
     if (*argv[2] == '#')
         argv[2]++;
     fnbr = getinteger(argv[2]);
@@ -1539,7 +1544,7 @@ void fun_LGetByte(void)
         StandardError(2);
     j = (parseintegerarray(argv[0], &src, 2, 1, NULL, false, NULL) - 1) * 8;
     s = (uint8_t *)&src[1];
-    start = getint(argv[2], g_OptionBase, j - g_OptionBase);
+    start = getint(argv[2], g_OptionBase, j - 1 + g_OptionBase); // (j bytes, counted from OPTION BASE: issue #185)
     iret = s[start - g_OptionBase];
     targ = T_INT;
 }
@@ -9711,7 +9716,9 @@ void MIPS16 fun_info(void)
 #if defined(USBKEYBOARD) || defined(PICOMITEBTH)
             strcpy((char *)sret, (char *)KBrdList[(int)Option.USBKeyboard]);
 #else
-            strcpy((char *)sret, (char *)KBrdList[(int)Option.KeyboardConfig]);
+            strcpy((char *)sret, Option.KeyboardConfig == CONFIG_I2C        ? "I2C" // (these two are not in the list)
+                                 : Option.KeyboardConfig == CONFIG_PICOCALC ? "PICOCALC"
+                                                                            : KBrdList[(int)Option.KeyboardConfig]);
 #endif
             CtoM(sret);
             targ = T_STR;
@@ -11401,7 +11408,9 @@ int checkdetailinterrupts(void)
                     intaddr = pioRXinterrupts[sm][pio];
                     goto GotAnInterrupt;
                 }
-                if (TXlevel && pioTXinterrupts[sm][pio])
+                // an empty FIFO counts too: the state machine can take all of it between two checks.
+                // One that is not running has had its FIFO cleared, not emptied
+                if (pioTXinterrupts[sm][pio] && (pioinuse->ctrl & (1u << (PIO_CTRL_SM_ENABLE_LSB + sm))))
                 {
                     int full = (pioinuse->sm[sm].shiftctrl & (1 << 30)) ? 8 : 4;
                     if (TXlevel != full && pioTXlast[sm][pio] == full)

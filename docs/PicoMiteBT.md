@@ -942,7 +942,7 @@ link"), which are useful when reporting a problem.
   that need it, such as `PLAY MIDI` and `PLAY STREAM`). The audio outputs
   are Bluetooth and an I2S DAC.
 - PicoMiteRP2350BTH: a PS/2 keyboard (a PS/2 mouse still works).
-- PicoMiteHDMIBTH: PS/2 devices, the `CAMERA` commands and
+- PicoMiteHDMIBTH: PS/2 devices, the `CAMERA` commands, and
   the full set of HDMI resolutions (it has the same reduced set as the
   PicoMiteHDMIWEB).
 - WiFi, on both.

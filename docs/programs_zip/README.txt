@@ -1,8 +1,9 @@
-Loadable programs for the PicoMite, firmware 8.00.00RC7
+Loadable programs for the PicoMite, firmware 8.00.00RC9
 =====================================================
 
 The .app programs run from MMBasic on five RP2350 firmware builds with
-PSRAM enabled. PicoMitePC3, PicoMiteHDMIUSB and PicoMiteHDMIUSBWEB drive
+PSRAM enabled. Use RUN to start an .app file.
+PicoMitePC3, PicoMiteHDMIUSB and PicoMiteHDMIUSBWEB drive
 an external monitor. PicoMitePicoCalc and WebMiteRP2350USB use an LCD and
 cannot run the BBC Micro, CP/M, the TRS-80 or The Maximite Orchestra.
 PicoMitePicoCalc needs a 16 MB module with PSRAM. The Pico 1 and Pico 2 W
@@ -39,6 +40,8 @@ saves and settings. The archive contains these files and folders:
   B:/atom/                    an Acorn Atom emulator (roms.bas fetches its ROMs)
   B:/electron/                an Acorn Electron emulator (roms.bas fetches its
                               ROMs)
+  B:/amigaplay/               a player for your own Amiga 500 game disks, on a
+                              Pico Computer 3 (bring a Kickstart 1.3)
   B:/cpm/                     CP/M 2.2, on an emulated Z80
   B:/quest/                   ScummVM, for the LucasArts adventures (bring
                               your own games)
@@ -48,8 +51,11 @@ saves and settings. The archive contains these files and folders:
   B:/git/                     the files of MMBasic's GIT command, which keeps a
                               folder in step with a repository on GitHub
   B:/radio/                   internet radio stations and podcasts
+  B:/radiocalc/               the same, with screens made for the PicoCalc
   B:/orchestra/               The Maximite Orchestra, a band that plays your
                               songs (with a USB touch screen or a mouse)
+  B:/tts/                     text to speech in six voices: the PLAY TTS
+                              command's files, and tts.app
   B:/zip/                     zip, unzip, gzip and tar, for archives and
                               compressed files
   B:/nn/                      neural networks: a digit you draw, what is in a
@@ -69,7 +75,22 @@ or later. The internet radio, the Apple //e and the TRS-80 need 8.00.00RC2 or la
 the Jupiter Ace, the Dragon, the MSX and the Acorn Electron need 8.00.00RC5
 or later (nn_digits.bas any 8.00.00 with PSRAM); GIT needs 8.00.00RC6 or
 later. The Acorn Atom and The Maximite Orchestra have been tried
-on 8.00.00RC6. Their folders joined this zip on 16 and 17 December 2026.
+on 8.00.00RC6. Their folders joined this zip on 16 and 17 December 2026. The
+Amiga player needs the PicoMitePC3 firmware and 8.00.00RC8 or later. Text to
+speech needs 8.00.00RC9 or later, and has been tried on the PicoMitePC3.
+
+Changed since 8.00.00RC8's zip:
+  tts       new: text to speech, for the PLAY TTS command and by itself
+  git       GIT PULL no longer loses a file whose name was changed on GitHub
+            only between capitals and small letters, and a connection that is
+            lost leaves the file as it was. If you keep git.mod in A:/git,
+            copy the new one there.
+These two joined 8.00.00RC8's zip after its first day:
+  amigaplay (25 December 2026) a player for your own Amiga 500 game disks
+  radiocalc (24 December 2026) the internet radio with screens made for the
+            PicoCalc
+No other program has changed.
+
 PicoMite_App_User_Guide.pdf, in the supplementary manuals, describes every
 program.
 
@@ -318,7 +339,8 @@ them with F11.
 
 Ctrl-C is an Apple key here, so it does not end the program. The first USB
 gamepad is the Apple's joystick. On the PicoCalc, F11 is Ctrl+Shift+F1 and
-Ctrl+Alt+End is Ctrl+Alt+Shift+Del. On a Pico Computer 3 at 315 MHz it has
+Ctrl+Alt+End is Ctrl+Alt+Shift+Del, and the Apple starts in capitals: CapsLk
+gives lower case, and capitals again. On a Pico Computer 3 at 315 MHz it has
 37% of its time to spare, and on the PicoCalc at 436 MHz 56%. Its chapter of
 PicoMite_App_User_Guide.pdf has the disk menu and the rest of the keys.
 
@@ -422,7 +444,7 @@ an empty disk to copy: put it in a drive, and DSKINIT formats it.
 
 On a Pico Computer 3 it needs the CPU at 378 MHz or more to draw every frame:
 OPTION RESOLUTION 640,378000 (or 640,472000 from 8.00.00RC6, with 23% to
-spare, or 640,496000 after 8.00.00RC7, for monitors that do not accept 75 Hz).
+spare, or 640,496000 from 8.00.00RC8, for monitors that do not accept 75 Hz).
 At 315 MHz it keeps the Dragon's speed but draws about two frames in three. On
 firmware 8.00.00RC5 do not use 640,504000: there it stopped with a fault. The
 PicoCalc draws every frame. Its chapter of PicoMite_App_User_Guide.pdf has the
@@ -512,6 +534,45 @@ try. PicoMite_App_User_Guide.pdf has the steps.
 For games choose "Keys: by place" in the menu. A USB gamepad is Z, X, : and /
 with RETURN. It runs at 640x480 and at 720x576. On a Pico Computer 3 at 315
 MHz it has half of its time to spare, and loads tapes at 3 times their speed.
+
+
+Amiga player
+------------
+  DRIVE "B:" : CHDIR "/amigaplay"
+  RUN "amiga.app"
+  RUN "amiga.app", "lemm1.ipf -df1 lemm2.ipf"
+
+Plays your own Amiga 500 game disks on a Pico Computer 3: .ipf files, which
+hold a disk as it was sold, copy protection included, and .adf files. It is a
+PAL Amiga with 1 MB, its picture in MODE 5, with its sound, a USB mouse,
+keyboard and gamepads. It is made from pico-amiga, drewpo28's Amiga for the
+RP2350, with Karl Stenerud's Musashi 68000.
+
+It needs the CPU at 378 MHz: OPTION RESOLUTION 640,378000 once. It also needs
+a Kickstart 1.3 of your own, a file of 256 KB, in B:/amigaplay as
+amiga-os-130.rom or kick13.rom. Kickstart is still copyright, so it is not
+here, and roms.bas does not fetch it. Amiga Forever (www.amigaforever.com) is
+the legal way to get one, with games too. Put your disks in the same folder.
+
+With no disk named it lists those in the folder: the arrows and Enter choose.
+-df1 and a name put a disk in a second drive, where Lemmings and others look
+for it. -joy makes the arrow keys and the right Ctrl the joystick.
+
+  F11             the list, to change disks: Enter changes to the one chosen,
+                  B starts the Amiga again with it, 2 puts it in the second
+                  drive, Esc goes back to the game
+  Ctrl+Alt+Del    resets the Amiga
+  F12             back to MMBasic
+
+What a game saves to an .adf goes into its file. An .ipf is write-protected.
+On 8.00.00RC8 the firmware's own messages are drawn over the game, and this
+keeps them off (it is not needed from 8.00.00RC9 on):
+
+  OPTION CONSOLE SERIAL : RUN "amiga.app" : OPTION CONSOLE BOTH
+
+Lemmings, Lotus Turbo Challenge 2, Turrican, Superfrog, Bubble Bobble,
+Arkanoid, Test Drive and F17 Challenge have been played on it.
+PicoMite_App_User_Guide.pdf has the rest.
 
 
 CP/M
@@ -645,6 +706,7 @@ Internet radio
 --------------
   RUN "B:/radio/radio.app"
   RUN "B:/radio/radio.app", "http://stream.example.com/live.mp3"
+  RUN "B:/radio/radio.app", "-play BBC Radio 4"
 
 Internet radio stations and podcasts through the PicoMite's own sound, on
 the Wi-Fi builds listed above with OPTION WIFI set, from 8.00.00RC2.
@@ -657,7 +719,9 @@ sent, as the BBC's do for about six hours, the B key goes back by minutes or
 to a time of day, so a concert can be heard from its start. Its screen is
 320 pixels wide on every board, worked from the keyboard or from a terminal
 on the console; an address after the comma plays that station at once,
-without the screen. On the WebMiteRP2350USB firmware (an RP2350B module with
+without the screen, and -play and a station's name opens the screen with
+that station playing: a favourite of that name first, then the directory's.
+On the WebMiteRP2350USB firmware (an RP2350B module with
 WiFi and PSRAM, an LCD panel and a USB keyboard) the screen needs a buffered
 panel: an OPTION LCDPANEL type whose name ends in BUFF.
 
@@ -682,6 +746,37 @@ time by OPTION TIMEZONE, which is 0 (UTC) until you set it. With OPTION
 TIMEZONE OFF, or an RTC configured, it leaves the clock alone.
 
 
+Internet radio for the PicoCalc
+-------------------------------
+  RUN "B:/radiocalc/radiocalc.app"
+  RUN "B:/radiocalc/radiocalc.app", "-play BBC Radio 4"
+
+The internet radio with screens made for the PicoCalc: larger text on its
+320x320 panel, the F keys' uses shown just above them, a battery gauge, and
+a player that fills the screen, with a large clock (F3). It plays the same
+stations and podcasts as radio.app, in the same way. It runs only on the
+PicoMitePicoCalc firmware, with OPTION WIFI set, and was made and tested
+with 8.00.00RC8. radio.app runs on the PicoCalc as well.
+
+The last line of the screen says what F1 to F5 do, and what F6 to F10 do
+while Shift is held. In the player, Up and Down change the station. "-play"
+and a station's name start with that station playing, in the player.
+
+Use the PicoCalc's wheel for the volume. The radio's own (F4 and F5) is 100%
+the first time and best left there: less of it takes away from the sound's
+resolution, and the wheel does not.
+
+It keeps its lists and the episodes it downloads in its own folder, apart
+from radio.app's. To bring your favourites and podcasts across, before the
+first run (radio.app's volume comes with them: put it back to 100% with F5):
+
+  COPY "B:/radio/stations.txt" TO "B:/radiocalc/stations.txt"
+  COPY "B:/radio/podcasts.txt" TO "B:/radiocalc/podcasts.txt"
+
+The chapter Internet Radio for the PicoCalc of PicoMite_App_User_Guide.pdf
+has the keys.
+
+
 The Maximite Orchestra
 ----------------------
   RUN "B:/orchestra/orchestra.app"
@@ -700,6 +795,33 @@ Quit leaves it. Its manual, The_Maximite_Orchestra_PicoMite_User_Manual.pdf,
 is in its folder, to read on a PC. Keep it on the SD card: the sound stops
 while A: is written to. It has been run on a Pico Computer 3 at 378 MHz, not
 on other boards yet. It does not run on the PicoCalc.
+
+
+Text to speech
+--------------
+  PLAY TTS "Hello from the PicoMite."
+  RUN "B:/tts/tts.app", "Hello, this is the PicoMite."
+  RUN "B:/tts/tts.app", "-l de -s 120 Guten Tag."
+  RUN "B:/tts/tts.app", "-f B:/story.txt"
+  RUN "B:/tts/tts.app", "-w B:/hello.wav Hello."
+  RUN "B:/tts/tts.app"
+
+Speech in UK and US English, German, French, Spanish and Italian, made on the
+board with SVOX PicoTTS, with no network. PLAY TTS is an MMBasic command that
+speaks while the program goes on, and needs this folder as B:/tts or A:/tts.
+PLAY TTS VOICE "de", 120, 90 sets the voice, the speed and the pitch: the
+voices are gb, us, de, fr, es and it. It needs firmware 8.00.00RC9, OPTION
+AUDIO (not a VS1053) and 3.4 MB of the memory for variables, which PLAY TTS
+CLOSE gives back.
+
+tts.app says the text after its name, reads out a file (-f), or writes a WAV
+file and plays nothing (-w). With nothing after its name it says each line you
+type: /help lists its commands, and Esc ends it.
+
+Each voice is two files, which start with its language (en-GB, en-US, de-DE,
+fr-FR, es-ES, it-IT). Those of the voices you do not want can be left out. It
+has been run on a Pico Computer 3 at 378 MHz, not on other boards yet.
+PicoMite_App_User_Guide.pdf has the rest.
 
 
 zip, unzip, gzip and tar
@@ -885,6 +1007,15 @@ electron.app      esp32electron and the 6502 of esp32emu, by Robert Lucencic,
                   commits named in apps/electron/make.py of the firmware's
                   repository, with the patches and the files in apps/electron.
                   No Electron ROM and no Electron software comes with it.
+amiga.app         pico-amiga by drewpo28: GNU GPL version 3
+                  (licences/GPL-3.0.txt). Musashi by Karl Stenerud: MIT
+                  licence (licences/Musashi-LICENSE.txt). Its source is
+                  github.com/drewpo28/pico-amiga at the commit named in
+                  apps/amiga/make.py of the firmware's repository, with the
+                  patches and the files in apps/amiga. Its .ipf reader
+                  follows MAME's (Olivier Galibert, BSD 3-clause) for the
+                  gaps and densities. No Kickstart, Workbench or other Amiga
+                  software comes with it.
 cpm.app           RunCPM by Mockba the Borg (Marcelo Dantas): MIT
                   (licences/RunCPM-LICENSE.txt). Its source is
                   github.com/MockbaTheBorg/RunCPM at the commit named in
@@ -938,6 +1069,12 @@ orchestra.app     The Maximite Orchestra, its styles and its own songs:
                   MIT licence. Its lettering is the DejaVu fonts, under their
                   own licence. All three are in orchestra/licences. Its source
                   is apps/orchestra of github.com/UKTailwind/CMM2V1.5.
+tts.app, tts.mod  SVOX PicoTTS and its voices: copyright (C) 2008-2009 SVOX
+and the voices    AG, the Apache License 2.0 (licences/PicoTTS-NOTICE.txt).
+                  Its source is github.com/ihuguet/picotts at the commit named
+                  in apps/tts/make.py of the firmware's repository, with the
+                  patches in apps/tts/patches. The rest, with its source in
+                  apps/tts, is MIT.
 radio.app         The radio itself: MIT, with its source in apps/radio and
                   apps/codecbench of the firmware's repository. Its MP3
                   decoder is dr_mp3 by David Reid, public domain or MIT No
@@ -951,6 +1088,9 @@ radio.app         The radio itself: MIT, with its source in apps/radio and
                   characters are the Spleen font by Frederic Cambus, BSD
                   2-Clause (licences/spleen-LICENSE.txt). radio/cacert.pem is
                   curl's.
+radiocalc.app     The same program as radio.app, with the same parts under the
+                  same licences; its screens' source is apps/radiocalc.
+                  radiocalc/cacert.pem is curl's.
 zip.app,          MIT, with miniz 3.1.2 (copyright Rich Geldreich, Tenacious
 unzip.app,        Software, RAD Game Tools and Valve Software), also MIT
 gzip.app and      (licences/miniz-LICENSE.txt). Their source is apps/zip in

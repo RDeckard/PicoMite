@@ -293,10 +293,10 @@ uint8_t PSRAMpin;
 #elif defined(PICOMITEPICOCALC)
 #define MES_SIGNON "\rPicoMitePicoCalc MMBasic " CHIP " V" VERSION "\r\n"
 #elif defined(PICOMITE_PICO2_W_UF2LOADER)
-#define MES_SIGNON "\rPicoMite MMBasic " CHIP " V" VERSION "-rd2b3\r\n"
+#define MES_SIGNON "\rPicoMite MMBasic " CHIP " V" VERSION "-rd2b4\r\n"
 #elif PICO_RP2040
 // Local PicoCalc revision. Keep VERSION unchanged for MM.VER and saved options.
-#define MES_SIGNON "\rPicoMite MMBasic " CHIP " V" VERSION "-rd1b3\r\n"
+#define MES_SIGNON "\rPicoMite MMBasic " CHIP " V" VERSION "-rd1b4\r\n"
 #else
 #define MES_SIGNON "\rPicoMite MMBasic " CHIP " V" VERSION "\r\n"
 #endif
@@ -1948,6 +1948,13 @@ uint8_t PSRAMpin;
             {
                 checkWAVinput();
             }
+#ifdef LOADER
+            else if (CurrentlyPlaying == P_TTS)
+            {
+                extern void TTSCheck(void); // (misc/TTS.c)
+                WITH_FRAMEBUFFER_LOCK(SPIatRisk, TTSCheck());
+            }
+#endif
         }
         // === Early exit for frequent calls ===
         //        if ((++when & 0xF) && CurrentLinePtr)
@@ -2717,7 +2724,16 @@ int __not_in_flash_func(MMInkey)(void)
                 {
                     if (EchoOption)
                         MMPrintString("\r\n");
-                    skip_console_lf = 1;
+                    // The LF of a terminal that sends CR LF goes with it, or INKEY$ after an INPUT gave CHR$(10) at once
+                    // (issue #188). It has 3 ms to come, unless something else comes first; one later than that is
+                    // skipped by the next line.
+                    InkeyTimer = 0;
+                    while (ConsoleRxBufHead == ConsoleRxBufTail && InkeyTimer < 3)
+                        CheckAbort();
+                    if (ConsoleRxBufHead != ConsoleRxBufTail && ConsoleRxBuf[ConsoleRxBufTail] == '\n')
+                        getConsole();
+                    else
+                        skip_console_lf = 1;
                     break; // on the console this means the end of the line - stop collecting
                 }
                 else
@@ -3858,13 +3874,13 @@ int __not_in_flash_func(MMInkey)(void)
 
     void PInt(int64_t n)
     {
-        char s[20];
+        char s[32]; // (the smallest integer needs 21: issue #183)
         IntToStr(s, (int64_t)n, 10);
         MMPrintString(s);
     }
     void SInt(int64_t n)
     {
-        char s[20];
+        char s[32]; // (the smallest integer needs 21: issue #183)
         IntToStr(s, (int64_t)n, 10);
         SSPrintString(s);
     }
@@ -3906,7 +3922,7 @@ int __not_in_flash_func(MMInkey)(void)
 
     void PFlt(MMFLOAT flt)
     {
-        char s[20];
+        char s[32]; // (up to 19 digits and a sign, the point, 4 more and the zero: issue #183)
         FloatToStr(s, flt, 4, 4, ' ');
         MMPrintString(s);
     }

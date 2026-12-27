@@ -149,7 +149,7 @@ containing `picotoolConfig.cmake`. Put the Arm tools and picotool on
 ```sh
 cmake -S . -B build-pico -DCOMPILE=PICO -DCMAKE_BUILD_TYPE=Release -Dpicotool_DIR="$PICOTOOL_DIR"
 cmake --build build-pico --parallel
-python3 tools/package_sd.py pico build-pico/PicoMite.uf2 build-pico/PicoMite-SD.uf2 8.00.00RC7-rd1b3
+python3 tools/package_sd.py pico build-pico/PicoMite.uf2 build-pico/PicoMite-SD.uf2 8.00.00RC9-rd1b4
 ```
 
 **Pico 2 W**
@@ -157,7 +157,7 @@ python3 tools/package_sd.py pico build-pico/PicoMite.uf2 build-pico/PicoMite-SD.
 ```sh
 cmake -S . -B build-pico2_w -DCOMPILE=PICORP2350 -DPICOMITE_PICO2_W_UF2LOADER=ON -DCMAKE_BUILD_TYPE=Release -Dpicotool_DIR="$PICOTOOL_DIR"
 cmake --build build-pico2_w --parallel
-python3 tools/package_sd.py pico2_w build-pico2_w/PicoMite.uf2 build-pico2_w/PicoMite-SD.uf2 8.00.00RC7-rd2b3
+python3 tools/package_sd.py pico2_w build-pico2_w/PicoMite.uf2 build-pico2_w/PicoMite-SD.uf2 8.00.00RC9-rd2b4
 ```
 
 Copy [the resulting `PicoMite-SD.uf2`](#install-or-update-from-the-sd-card)
