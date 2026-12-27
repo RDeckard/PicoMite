@@ -527,41 +527,42 @@ OPTION AUTOREFRESH             OPTION MOUSE DISABLE
 OPTION AUTORUN ON              OPTION MOUSE SENSITIVITY
 OPTION AUTOSLEEP               OPTION NOCHECK
 OPTION BACKLIGHT KBD           OPTION PICO
-OPTION BASE                    OPTION PICO PLUS
-OPTION BAUDRATE                OPTION PICOMITE
-OPTION BREAK                   OPTION PIN
-OPTION CASE                    OPTION PLATFORM
-OPTION CDC POLL RATE           OPTION POWER
-OPTION COLOURCODE ON           OPTION PRINTSCREEN
-OPTION COMPILE ON              OPTION PRINTSCREEN FORMAT
-OPTION CONSOLE                 OPTION PROFILING ON
-OPTION CONTINUATION LINES      OPTION PS2 PINS
-OPTION COUNT                   OPTION PSRAM PIN
-OPTION CPUSPEED                OPTION RADIO
-OPTION CYW43 PINS              OPTION RESET
-OPTION DEFAULT                 OPTION RESOLUTION
-OPTION DEFAULT COLOURS         OPTION RTC AUTO
-OPTION DEFAULT MODE            OPTION SCREEN KEYBOARD
-OPTION DISK SAVE               OPTION SDCARD
-OPTION DISPLAY                 OPTION SDCARD COMBINED CS
-OPTION ESCAPE                  OPTION SDCARD SDIO
-OPTION EXPLICIT                OPTION SERIAL CONSOLE
-OPTION FAST AUDIO              OPTION SERIAL CONSOLE DISABLE
-OPTION GPS                     OPTION SYMBOLS OFF
-OPTION GUI CONTROLS            OPTION SYSTEM I2C
-OPTION HDMI PINS               OPTION SYSTEM SPI
-OPTION HEARTBEAT               OPTION TAB
-OPTION KEYBOARD                OPTION TCP SERVER PORT
-OPTION KEYBOARD I2C            OPTION TELNET CONSOLE
-OPTION KEYBOARD PINS           OPTION TFTP
-OPTION KEYBOARD REPEAT         OPTION TIMEZONE
-OPTION LCD SPI                 OPTION TOUCH
-OPTION LCD320                  OPTION TOUCH FT6336
-OPTION LCDPANEL                OPTION UDP SERVER PORT
-OPTION LCDPANEL CONSOLE        OPTION VCC
-OPTION LCDPANEL NOCONSOLE      OPTION VGA PINS
-OPTION LCDPANEL USER           OPTION WEB MESSAGES
-OPTION LEGACY ON               OPTION WIFI
+OPTION BACKLIGHT LCD           OPTION PICO PLUS
+OPTION BASE                    OPTION PICOMITE
+OPTION BAUDRATE                OPTION PIN
+OPTION BREAK                   OPTION PLATFORM
+OPTION CASE                    OPTION POWER
+OPTION CDC POLL RATE           OPTION PRINTSCREEN
+OPTION COLOURCODE ON           OPTION PRINTSCREEN FORMAT
+OPTION COMPILE ON              OPTION PROFILING ON
+OPTION CONSOLE                 OPTION PS2 PINS
+OPTION CONTINUATION LINES      OPTION PSRAM PIN
+OPTION COUNT                   OPTION RADIO
+OPTION CPUSPEED                OPTION RESET
+OPTION CYW43 PINS              OPTION RESOLUTION
+OPTION DEFAULT                 OPTION RTC AUTO
+OPTION DEFAULT COLOURS         OPTION SCREEN KEYBOARD
+OPTION DEFAULT MODE            OPTION SDCARD
+OPTION DISK SAVE               OPTION SDCARD COMBINED CS
+OPTION DISPLAY                 OPTION SDCARD SDIO
+OPTION ESCAPE                  OPTION SERIAL CONSOLE
+OPTION EXPLICIT                OPTION SERIAL CONSOLE DISABLE
+OPTION FAST AUDIO              OPTION SYMBOLS OFF
+OPTION GPS                     OPTION SYSTEM I2C
+OPTION GUI CONTROLS            OPTION SYSTEM SPI
+OPTION HDMI PINS               OPTION TAB
+OPTION HEARTBEAT               OPTION TCP SERVER PORT
+OPTION KEYBOARD                OPTION TELNET CONSOLE
+OPTION KEYBOARD I2C            OPTION TFTP
+OPTION KEYBOARD PINS           OPTION TIMEZONE
+OPTION KEYBOARD REPEAT         OPTION TOUCH
+OPTION LCD SPI                 OPTION TOUCH FT6336
+OPTION LCD320                  OPTION UDP SERVER PORT
+OPTION LCDPANEL                OPTION VCC
+OPTION LCDPANEL CONSOLE        OPTION VGA PINS
+OPTION LCDPANEL NOCONSOLE      OPTION WEB MESSAGES
+OPTION LCDPANEL USER           OPTION WIFI
+OPTION LEGACY ON
 
 ~VARIABLES
 Predefined read-only variables
@@ -2039,7 +2040,7 @@ CPU POWEROFF
 PICOCALC ONLY
 Shuts down the PicoCalc. Save your work and close all files first.
 
-With a compatible BIOS (RD4 or RD7), hold ON/OFF to request shutdown.
+With a compatible BIOS (RD4 or later), hold ON/OFF to request shutdown.
 Release the button as soon as shutdown starts. In standby the screen
 stays dark. A prolonged press can force a power cut. An older controller
 can cut power immediately.
@@ -2056,8 +2057,8 @@ offered in the warning, release all keys, wait half a second, then tap
 and release X to turn off and lose unsaved edits. Enter and F5 never
 confirm this choice. In the editor F5 still copies or pastes.
 
-Shutdown can take several seconds. To resume the same session later,
-use CPU STANDBY.
+Allow two seconds for CPU POWEROFF, or about six on the stock BIOS.
+To resume the same session later, use CPU STANDBY.
 
 ~CPU RESTART
 CPU RESTART
@@ -10148,20 +10149,30 @@ a restart. Read it with PRINT MM.INFO(OPTION AUTOSLEEP).
 
 ~OPTION BACKLIGHT KBD
 OPTION BACKLIGHT KBD n
+
+PICOCALC ONLY
+Set keyboard lighting for this session. Use 0 to 255 in steps of 32
+up to 224, or press Alt+Space to cycle through the levels.
+The keys start unlit on every boot. Wake restores the session level.
+
+For the screen, see HELP OPTION BACKLIGHT LCD.
+
+~OPTION BACKLIGHT LCD
 OPTION BACKLIGHT LCD n
 
 PICOCALC ONLY
-Set the keyboard or LCD with n from 0 to 255.
-At startup the keyboard is off and the LCD uses the last visible
-level saved by PicoMite.
+Set the LCD backlight. Use 0 to 255 in steps of 16 up to 240.
+Alt+comma dims the screen. Alt+period brightens it again.
 
-The keyboard uses steps of 32 up to 224. Alt+Space changes it for this
-session. Standby and wake retain this setting.
+OPTION BACKLIGHT LCD 0 turns the backlight off temporarily on supported
+controllers. The stock BIOS stops at 16. Use Alt+period or type
+OPTION BACKLIGHT LCD 16 to make the screen visible again.
 
-The LCD uses steps of 16 up to 240. Alt+comma dims it and Alt+period
-brightens it. A stable level is saved automatically, also before standby
-and shutdown. Zero blanks the screen on supported controllers. Wake
-restores the last saved visible level, with a minimum of 16.
+PicoMite saves a stable visible level automatically, also before standby
+and shutdown. Boot and wake restore the last saved visible level, with
+a minimum of 16. See HELP OPTION BACKLIGHT KBD for the keyboard.
+
+See also: HELP
 
 ~OPTION BASE
 OPTION BASE 0  |  1

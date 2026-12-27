@@ -4835,7 +4835,7 @@ void MIPS16 configure(unsigned char *p, bool noask)
             Option.KeyboardConfig = CONFIG_PICOCALC;
             Option.ColourCode = 1;
             Option.BACKLIGHT_KBD = 0;  // Keyboard backlight           // *EB*
-            Option.BACKLIGHT_LCD = 30; // LCD backlight                // *EB*
+            Option.BACKLIGHT_LCD = 16; // LCD backlight                // *EB*
 #ifdef PICOMITEPICOCALC
             /* The PicoMitePicoCalc's fixed settings over the preset's own above (PicoCalcFixed). The radio's pins are
                found at boot, and with the Waveshare's its audio pins (PicoCalcRadioMissing, misc/Custom.c). */

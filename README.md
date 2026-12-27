@@ -60,6 +60,9 @@ on the SD and try `HELP EDIT`. [HELP](docs/HELP_File_Format.md) uses
 - **Standby** — tap ON/OFF or use `CPU STANDBY`. Tap ON/OFF to resume
   the session. `OPTION AUTOSLEEP 300` pauses after five idle minutes at
   the prompt, in EDIT or in FM. `OPTION AUTOSLEEP OFF` disables the timer.
+- **Brightness** — use Alt+comma to dim the screen and Alt+period to
+  brighten it. Zero is temporary on supported controllers. The stock
+  BIOS stops at 16. See `HELP OPTION BACKLIGHT LCD` for the BASIC command.
 - **Power off** — save your work and close files before `CPU POWEROFF`.
   With a [compatible BIOS](https://github.com/RDeckard/PicoCalc/tree/master/Code/picocalc_keyboard),
   a long press can also request shutdown. Release ON/OFF as soon as shutdown
@@ -149,7 +152,7 @@ containing `picotoolConfig.cmake`. Put the Arm tools and picotool on
 ```sh
 cmake -S . -B build-pico -DCOMPILE=PICO -DCMAKE_BUILD_TYPE=Release -Dpicotool_DIR="$PICOTOOL_DIR"
 cmake --build build-pico --parallel
-python3 tools/package_sd.py pico build-pico/PicoMite.uf2 build-pico/PicoMite-SD.uf2 8.00.00RC9-rd1b4
+python3 tools/package_sd.py pico build-pico/PicoMite.uf2 build-pico/PicoMite-SD.uf2 8.00.00RC9-rd1b5
 ```
 
 **Pico 2 W**
@@ -157,7 +160,7 @@ python3 tools/package_sd.py pico build-pico/PicoMite.uf2 build-pico/PicoMite-SD.
 ```sh
 cmake -S . -B build-pico2_w -DCOMPILE=PICORP2350 -DPICOMITE_PICO2_W_UF2LOADER=ON -DCMAKE_BUILD_TYPE=Release -Dpicotool_DIR="$PICOTOOL_DIR"
 cmake --build build-pico2_w --parallel
-python3 tools/package_sd.py pico2_w build-pico2_w/PicoMite.uf2 build-pico2_w/PicoMite-SD.uf2 8.00.00RC9-rd2b4
+python3 tools/package_sd.py pico2_w build-pico2_w/PicoMite.uf2 build-pico2_w/PicoMite-SD.uf2 8.00.00RC9-rd2b5
 ```
 
 Copy [the resulting `PicoMite-SD.uf2`](#install-or-update-from-the-sd-card)

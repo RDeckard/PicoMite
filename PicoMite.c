@@ -293,10 +293,10 @@ uint8_t PSRAMpin;
 #elif defined(PICOMITEPICOCALC)
 #define MES_SIGNON "\rPicoMitePicoCalc MMBasic " CHIP " V" VERSION "\r\n"
 #elif defined(PICOMITE_PICO2_W_UF2LOADER)
-#define MES_SIGNON "\rPicoMite MMBasic " CHIP " V" VERSION "-rd2b4\r\n"
+#define MES_SIGNON "\rPicoMite MMBasic " CHIP " V" VERSION "-rd2b5\r\n"
 #elif PICO_RP2040
 // Local PicoCalc revision. Keep VERSION unchanged for MM.VER and saved options.
-#define MES_SIGNON "\rPicoMite MMBasic " CHIP " V" VERSION "-rd1b4\r\n"
+#define MES_SIGNON "\rPicoMite MMBasic " CHIP " V" VERSION "-rd1b5\r\n"
 #else
 #define MES_SIGNON "\rPicoMite MMBasic " CHIP " V" VERSION "\r\n"
 #endif
@@ -837,6 +837,15 @@ uint8_t PSRAMpin;
         return level < 16 ? 16 : level & 0xf0;
     }
 
+    // Blank only on an explicit request. pcRegister also checks the register
+    // echo. A legacy controller either accepts zero or returns its floor of 16.
+    static int pcBlankLcd(void)
+    {
+        if (pcRegister(0x29, 0) == 0xb0)
+            return pcRegister(0xa9, 0) == 0 ? 0 : -1;
+        return pcRegister(0x85, 0);
+    }
+
     static void pcRestoreLights(void)
     {
         int lcd = pcRegister(0x85, pcLcd);
@@ -872,7 +881,7 @@ uint8_t PSRAMpin;
     {
         if (pcRestore || pcAsleep) return false;
         if (keyboard) return pcRegister(0x8a, value) == (value & 0xe0);
-        int lcd = pcRegister(0x85, value);
+        int lcd = value ? pcRegister(0x85, pcVisibleLcd(value)) : pcBlankLcd();
         if (!value) return lcd == 0 || lcd == 16;
         return lcd == pcVisibleLcd(value) && pcRememberLcd(lcd);
     }
@@ -1029,12 +1038,14 @@ uint8_t PSRAMpin;
         return pcJoined && (state == PC_REQUEST || state == PC_CUT);
     }
 
-    static void pcSoftCut(bool alert)
+    static void pcSoftCut(void)
     {
-        uint8_t tx[2] = {0x8e, 2};
-        /* Never duplicate the command, even when a write times out. */
-        if (i2c_write_timeout_us(i2c1, 0x1f, tx, 2, false, 10000) == 2 || alert)
-            sleep_ms(7000);
+        // The short timer is independent of standby and coordinated shutdown.
+        // Even a timed-out write may have started it. Keep storage idle for
+        // the full legacy interval and never try a second command.
+        uint8_t tx[2] = {pcRegister(0x28, 0) == 0xa2 ? 0xa8 : 0x8e, 2};
+        i2c_write_timeout_us(i2c1, 0x1f, tx, 2, false, 10000);
+        sleep_ms(7000);
     }
 
     static bool pcDiscard(void)
@@ -1147,7 +1158,7 @@ uint8_t PSRAMpin;
                     if (pcDiscard())
                     {
                         pcNotice(pcPowering, false);
-                        pcSoftCut(true);
+                        pcSoftCut();
                         pcNotice("Still powered on", false);
                         sleep_ms(2200);
                     }
@@ -1495,7 +1506,7 @@ uint8_t PSRAMpin;
             gpio_put(PinDef[HEARTBEATpin].GPno, 0);
 
         // Some controllers clamp zero to 16. DISPOFF preserves LCD RAM.
-        int dim = pcRegister(0x85, 0);
+        int dim = pcBlankLcd();
         bool ok = (dim == 0 || dim == 16) && pcRegister(0x8a, 0) == 0;
         if (ok)
         {
@@ -1533,7 +1544,7 @@ uint8_t PSRAMpin;
                             break; // Restore the real light levels before saving.
                         int l = pcRegister(5, 0), k = pcRegister(10, 0);
                         if (l < 0 || k < 0 ||
-                            (l != dim && pcRegister(0x85, 0) != dim) ||
+                            (l != dim && pcBlankLcd() != dim) ||
                             (k && pcRegister(0x8a, 0) != 0))
                         {
                             ok = false;
@@ -1680,7 +1691,7 @@ uint8_t PSRAMpin;
         MMPrintString("Powering off...\r\n");
         pcNotice(pcPowering, false);
         pcAsleep = true;
-        pcSoftCut(false);
+        pcSoftCut();
         pcAsleep = false;
         __dmb();
         __sev();

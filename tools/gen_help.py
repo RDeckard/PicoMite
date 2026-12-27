@@ -1082,7 +1082,7 @@ For USB BOOTSEL use UPDATE FIRMWARE."""),
 PICOCALC ONLY
 Shuts down the PicoCalc. Save your work and close all files first.
 
-With a compatible BIOS (RD4 or RD7), hold ON/OFF to request shutdown.
+With a compatible BIOS (RD4 or later), hold ON/OFF to request shutdown.
 Release the button as soon as shutdown starts. In standby the screen
 stays dark. A prolonged press can force a power cut. An older controller
 can cut power immediately.
@@ -1098,8 +1098,8 @@ offered in the warning, release all keys, wait half a second, then tap
 and release X to turn off and lose unsaved edits. Enter and F5 never
 confirm this choice. In the editor F5 still copies or pastes.
 
-Shutdown can take several seconds. To resume the same session later,
-use CPU STANDBY."""),
+Allow two seconds for CPU POWEROFF, or about six on the stock BIOS.
+To resume the same session later, use CPU STANDBY."""),
     "CPU STANDBY": ("COMMAND", ["CPU STANDBY"], """\
 PICOCALC ONLY
 Pauses your session. Tap ON/OFF to resume with
@@ -1110,19 +1110,25 @@ program, CPU STANDBY resumes at the next statement.
 
 Standby still uses battery power. Save your work before a long break.
 Use OPTION AUTOSLEEP for automatic standby."""),
-    "OPTION BACKLIGHT KBD": ("OPTION", ["OPTION BACKLIGHT KBD n", "OPTION BACKLIGHT LCD n"], """\
+    "OPTION BACKLIGHT KBD": ("OPTION", ["OPTION BACKLIGHT KBD n"], """\
 PICOCALC ONLY
-Set the keyboard or LCD with n from 0 to 255.
-At startup the keyboard is off and the LCD uses the last visible
-level saved by PicoMite.
+Set keyboard lighting for this session. Use 0 to 255 in steps of 32
+up to 224, or press Alt+Space to cycle through the levels.
+The keys start unlit on every boot. Wake restores the session level.
 
-The keyboard uses steps of 32 up to 224. Alt+Space changes it for this
-session. Standby and wake retain this setting.
+For the screen, see HELP OPTION BACKLIGHT LCD."""),
+    "OPTION BACKLIGHT LCD": ("OPTION", ["OPTION BACKLIGHT LCD n"], """\
+PICOCALC ONLY
+Set the LCD backlight. Use 0 to 255 in steps of 16 up to 240.
+Alt+comma dims the screen. Alt+period brightens it again.
 
-The LCD uses steps of 16 up to 240. Alt+comma dims it and Alt+period
-brightens it. A stable level is saved automatically, also before standby
-and shutdown. Zero blanks the screen on supported controllers. Wake
-restores the last saved visible level, with a minimum of 16."""),
+OPTION BACKLIGHT LCD 0 turns the backlight off temporarily on supported
+controllers. The stock BIOS stops at 16. Use Alt+period or type
+OPTION BACKLIGHT LCD 16 to make the screen visible again.
+
+PicoMite saves a stable visible level automatically, also before standby
+and shutdown. Boot and wake restore the last saved visible level, with
+a minimum of 16. See HELP OPTION BACKLIGHT KBD for the keyboard."""),
     "OPTION AUTOSLEEP": ("OPTION", ["OPTION AUTOSLEEP seconds", "OPTION AUTOSLEEP OFF"], """\
 PICOCALC ONLY
 Sets the idle time before standby (1 to 65535
