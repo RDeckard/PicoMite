@@ -38,7 +38,9 @@ the bootloader and internal data.**
    volume is unexpected, press **Esc**. Otherwise follow the prompts.
 4. Keep power and the card connected until the restart. If interrupted,
    reopen the menu with the same card and UF2 to resume. The menu saves
-   the outgoing declared volume to the SD when you confirm a switch.
+   internal storage, including files saved on `A:` and settings, to the
+   SD when you confirm an OS switch. Keep that card for the return trip.
+   Files on `B:` stay on the card.
 
 ### First program
 
@@ -62,7 +64,8 @@ on the SD and try `HELP EDIT`. [HELP](docs/HELP_File_Format.md) uses
   the prompt, in EDIT or in FM. `OPTION AUTOSLEEP OFF` disables the timer.
 - **Brightness** — use Alt+comma to dim the screen and Alt+period to
   brighten it. Zero is temporary on supported controllers. The stock
-  BIOS stops at 16. See `HELP OPTION BACKLIGHT LCD` for the BASIC command.
+  BIOS stops at 16. Press Alt+Space to cycle the keyboard light.
+  See `HELP OPTION BACKLIGHT LCD` and `HELP OPTION BACKLIGHT KBD`.
 - **Power off** — save your work and close files before `CPU POWEROFF`.
   With a [compatible BIOS](https://github.com/RDeckard/PicoCalc/tree/master/Code/picocalc_keyboard),
   a long press can also request shutdown. Release ON/OFF as soon as shutdown

@@ -67,6 +67,10 @@ The status line at the bottom shows the result of the last operation, the curren
 
 Many commands have both a mnemonic letter and a function key. Cursor movement and panel switching additionally accept WordStar-style Ctrl-key alternatives so FM remains usable on terminals without arrow or paging keys. Command letters are case-insensitive.
 
+On the PicoCalc keyboard, hold `Shift` and press `F1` through `F5` for
+`F6` through `F10`. For example, `Shift+F1` or `T` stops audio playback.
+Press `K` to make a directory.
+
 | Action | Letter | Function key | Other |
 |---|---|---|---|
 | Exit FM | — | — | `ESC` |
@@ -190,7 +194,8 @@ Copies the selected item (or all marked items) from the active panel to the othe
 
 ### Delete — `DEL`
 
-Deletes the selected item (or all marked items) after a single confirmation prompt.
+Check the name or number of marked items in the prompt. Press `N` or
+`Esc` to cancel. Pressing `Y` confirms immediately, without `Enter`.
 
 - Files are deleted immediately.
 - Directories must be empty to be deleted with this key. Use `X` to remove non-empty directories.

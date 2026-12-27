@@ -21,6 +21,8 @@ Indexes of every topic in this file:
     HELP VARIABLES    HELP OBSOLETE
 
 On Pico 1 and Pico 2 W with this PicoCalc fork:
+    HELP OPTION BACKLIGHT LCD   Screen brightness
+    HELP OPTION BACKLIGHT KBD   Keyboard light
     HELP CPU BOOTLOADER    Return to the SD menu
     HELP CPU POWEROFF      Shutdown and editor drafts
 

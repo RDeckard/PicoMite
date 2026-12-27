@@ -1013,6 +1013,8 @@ Indexes of every topic in this file:
     HELP VARIABLES    HELP OBSOLETE
 
 On Pico 1 and Pico 2 W with this PicoCalc fork:
+    HELP OPTION BACKLIGHT LCD   Screen brightness
+    HELP OPTION BACKLIGHT KBD   Keyboard light
     HELP CPU BOOTLOADER    Return to the SD menu
     HELP CPU POWEROFF      Shutdown and editor drafts\
 """
@@ -1075,7 +1077,10 @@ on Pico 2 W and saves the display setting. If a check fails, correct
 the problem and try again.
 
 Run starts the installed OS. Select a UF2 to review a change. Opening
-the menu alone does not back up A:.
+the menu alone does not back up A:. When you confirm a switch to another
+OS with a declared volume, the menu backs up internal storage to the SD,
+including files saved on A: and settings. Keep the same card to restore
+them when you return to PicoMite. Files on B: stay on the card.
 
 For USB BOOTSEL use UPDATE FIRMWARE."""),
     "CPU POWEROFF": ("COMMAND", ["CPU POWEROFF"], """\
@@ -1120,7 +1125,8 @@ For the screen, see HELP OPTION BACKLIGHT LCD."""),
     "OPTION BACKLIGHT LCD": ("OPTION", ["OPTION BACKLIGHT LCD n"], """\
 PICOCALC ONLY
 Set the LCD backlight. Use 0 to 255 in steps of 16 up to 240.
-Alt+comma dims the screen. Alt+period brightens it again.
+Values from 1 to 15 give 16. Alt+comma dims the screen.
+Alt+period brightens it again.
 
 OPTION BACKLIGHT LCD 0 turns the backlight off temporarily on supported
 controllers. The stock BIOS stops at 16. Use Alt+period or type
